@@ -75,9 +75,9 @@ def main():
         target.parent.mkdir(parents=True,exist_ok=True)
         target.write_text(page(f'{data["title"]}｜文章目录',f'浏览《炎黄春秋》{year}年第{num}期目录与文章全文。',issue_url,issue_body,issue_schema),encoding="utf-8")
         urls.append(issue_url)
-    sitemap = '<?xml version="1.0" encoding="UTF-8"?>\\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n' + "".join(f"<url><loc>{escape(u)}</loc></url>\\n" for u in urls) + "</urlset>\\n"
+    sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{escape(u)}</loc></url>\n" for u in urls) + "</urlset>\n"
     (OUT / "sitemap.xml").write_text(sitemap, encoding="utf-8")
-    (OUT / "robots.txt").write_text("User-agent: *\\nAllow: /\\nSitemap: " + BASE + "/sitemap.xml\\n", encoding="utf-8")
+    (OUT / "robots.txt").write_text("User-agent: *\nAllow: /\nSitemap: " + BASE + "/sitemap.xml\n", encoding="utf-8")
     print(f"Built {len(catalog['issues'])} issue pages and {len(urls)-len(catalog['issues'])-1} article pages.")
 
 if __name__ == "__main__":
