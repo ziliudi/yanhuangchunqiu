@@ -43,6 +43,9 @@ def main():
     if OUT.exists(): shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
     shutil.copy2(ROOT / "index.html", OUT / "index.html")
+    verification = ROOT / "google787fc6bd7b7345dd.html"
+    if verification.exists():
+        shutil.copy2(verification, OUT / verification.name)
     shutil.copytree(ROOT / "assets", OUT / "assets")
     shutil.copytree(DATA, OUT / "data")
     catalog = json.loads((DATA / "index.json").read_text(encoding="utf-8"))
