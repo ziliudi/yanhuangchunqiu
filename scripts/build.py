@@ -114,7 +114,7 @@ def main():
     sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{escape(u)}</loc></url>\n" for u in urls) + "</urlset>\n"
     (OUT / "sitemap.xml").write_text(sitemap, encoding="utf-8")
     (OUT / "robots.txt").write_text("User-agent: *\nAllow: /\nSitemap: " + BASE + "/sitemap.xml\n", encoding="utf-8")
-    print(f"Built {len(catalog['issues'])} issue pages and {len(urls)-len(catalog['issues'])-1} article pages.")
+    print(f"Built {len(catalog['issues'])} issue pages and {len(urls)-len(catalog['issues'])-2} article pages.")
 
 if __name__ == "__main__":
     main()
