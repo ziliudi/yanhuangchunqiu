@@ -22,7 +22,7 @@ def page(title, description, canonical, body, schema):
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(title)}</title><meta name="description" content="{esc(description)}">
-<link rel="canonical" href="{esc(canonical)}">
+<link rel="canonical" href="{esc(canonical)}">\n<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta property="og:type" content="article"><meta property="og:locale" content="zh_CN">
 <meta property="og:site_name" content="炎黄春秋数字档案">
@@ -32,8 +32,7 @@ def page(title, description, canonical, body, schema):
 <link rel="stylesheet" href="/assets/style.css">
 <script type="application/ld+json">{schema_text}</script>
 </head><body><header class="masthead"><div class="masthead-inner">
-<a class="brand" href="/"><span class="brand-kicker">DIGITAL ARCHIVE · 1999—2010</span>
-<span class="brand-title">炎黄春秋</span><span class="brand-subtitle">历史 · 记忆 · 思想</span></a>
+<a class="brand" href="/" aria-label="炎黃春秋 ChinaStory 首页"><img src="/assets/brand.svg" alt="炎黃春秋 CHINASTORY" class="brand-logo"></a>
 <nav class="top-nav" aria-label="主导航"><a href="/#archive">期刊目录</a><a href="/#search">全文检索</a><a href="/about/">杂志沿革</a><a href="/#about">关于本站</a></nav>
 </div></header><main class="reader-section" style="display:block;max-width:900px;margin:48px auto;padding:0 22px">
 {body}
