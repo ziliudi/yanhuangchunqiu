@@ -49,3 +49,15 @@
 .more-nav a:hover{background:#e9ddc9;color:#8d6d47}
 @media(max-width:760px){.masthead-inner{align-items:center;flex-direction:row;flex-wrap:wrap}.top-nav{order:3;width:100%;gap:16px;flex-wrap:wrap;font-size:13px}.more-nav-wrap{margin-left:auto}.more-nav{right:0;top:calc(100% + 8px)}}
 @media(max-width:420px){.top-nav{gap:12px;font-size:12px}}
+
+/* Tencent Dajia full-text article pages */
+.dajia-full-article{max-width:820px;margin:0 auto}
+.dajia-full-article h1{font:700 clamp(28px,4vw,38px)/1.5 var(--serif);margin:8px 0 12px}
+.dajia-byline,.dajia-source{color:var(--muted);font-size:13px;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:28px}
+.dajia-content{font:16px/2.05 var(--serif);overflow-wrap:anywhere}
+.dajia-content p{margin:0 0 1.25em}
+.dajia-content figure{margin:24px 0;text-align:center}
+.dajia-content figure img{max-width:100%;height:auto}
+.dajia-content blockquote{margin:18px 0;padding:8px 18px;border-left:3px solid var(--gold);background:#eee8dc;color:var(--muted)}
+.dajia-content ul{padding-left:1.5em;margin:0 0 1.2em}
+.dajia-source a{color:var(--green);text-decoration:underline}
