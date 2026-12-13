@@ -38,3 +38,14 @@
 .top-nav a{padding:10px 18px}
 .top-nav a:first-child{font-weight:700;color:#8d6d47;border-bottom:1px solid var(--line)}
 @media(max-width:760px){.masthead-inner{align-items:center;flex-direction:row}.top-nav{right:20px}.nav-toggle{flex:0 0 auto}}
+
+/* Tencent Dajia moved into the hamburger overflow menu */
+.top-nav{display:flex;position:static;min-width:0;padding:0;background:transparent;border:0;box-shadow:none;flex-direction:row;gap:30px}
+.top-nav a{padding:0;border:0!important;font-weight:400!important;color:#514334!important}
+.more-nav-wrap{position:relative;flex:0 0 auto}
+.more-nav{display:none;position:absolute;z-index:30;right:0;top:calc(100% + 12px);min-width:170px;padding:8px 0;background:#f3eadb;border:1px solid #c8b69b;box-shadow:0 10px 24px #29231f18}
+.more-nav.is-open{display:block}
+.more-nav a{display:block;padding:10px 18px;color:#514334;font-size:14px;white-space:nowrap}
+.more-nav a:hover{background:#e9ddc9;color:#8d6d47}
+@media(max-width:760px){.masthead-inner{align-items:center;flex-direction:row;flex-wrap:wrap}.top-nav{order:3;width:100%;gap:16px;flex-wrap:wrap;font-size:13px}.more-nav-wrap{margin-left:auto}.more-nav{right:0;top:calc(100% + 8px)}}
+@media(max-width:420px){.top-nav{gap:12px;font-size:12px}}
