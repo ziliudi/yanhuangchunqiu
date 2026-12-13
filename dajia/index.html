@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>腾讯·大家｜文章备份档案</title><meta name="description" content="腾讯《大家》历史文章备份目录。">
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/assets/style.css">
+<style>
+.dajia-head{padding:48px 0 28px;border-bottom:1px solid var(--line)}.dajia-head h1{font:700 clamp(30px,4vw,42px) var(--serif);margin:0 0 10px}.dajia-head p{color:var(--muted);max-width:760px}.dajia-tools{display:flex;gap:10px;margin:24px 0}.dajia-tools input{flex:1;min-width:0;padding:13px 15px;border:1px solid var(--line);background:var(--white);font:15px var(--sans)}.dajia-count{font-size:13px;color:var(--muted);margin:16px 0}.dajia-list{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}.dajia-item{padding:16px 0;border-bottom:1px solid var(--line)}.dajia-item h2{font:600 17px/1.6 var(--serif);margin:0 0 5px}.dajia-item p{font-size:12px;color:var(--muted);margin:0}.dajia-item a:hover{color:var(--gold)}@media(max-width:700px){.dajia-list{grid-template-columns:1fr}.dajia-tools{flex-direction:column}}
+</style></head><body>
+<header class="masthead"><div class="masthead-inner"><a class="brand" href="/" aria-label="炎黃春秋首页"><img src="/assets/brand.svg" alt="炎黃春秋 CHINASTORY" class="brand-logo"></a>
+<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="展开导航"><span></span><span></span><span></span></button>
+<nav class="top-nav" id="site-navigation" aria-label="主导航"><a href="/dajia/">腾讯·大家</a><a href="/#archive">期刊目录</a><a href="/#search">全文检索</a><a href="/about/">杂志沿革</a><a href="/#about">关于本站</a></nav></div></header>
+<main><section class="dajia-head"><p class="eyebrow">ARCHIVED WRITING · TENCENT DAJIA</p><h1>腾讯·大家</h1><p>腾讯《大家》历史文章备份目录。原始文章来源、作者与发表信息以备份记录为准。已按要求排除《走向九七：政坛精英访谈录》相关的五篇后补文章。</p></section>
+<div class="dajia-tools"><input id="q" type="search" placeholder="搜索标题、作者或关键词" autocomplete="off"></div>
+<p class="dajia-count" id="count">目录数据载入中…</p><section class="dajia-list" id="list"></section></main>
+<footer><span>腾讯·大家 · 历史文章备份目录</span><a href="/">返回炎黄春秋数字档案</a></footer>
+<script>
+const t=document.querySelector(".nav-toggle"),n=document.querySelector("#site-navigation");t.addEventListener("click",()=>{const e=t.getAttribute("aria-expanded")==="true";t.setAttribute("aria-expanded",String(!e));n.classList.toggle("is-open",!e)});n.addEventListener("click",e=>{if(e.target.closest("a")){n.classList.remove("is-open");t.setAttribute("aria-expanded","false")}});
+let all=[];const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function render(){const q=document.querySelector("#q").value.trim().toLowerCase();const rows=all.filter(a=>(a.title+" "+a.author+" "+(a.tags||[]).join(" ")).toLowerCase().includes(q));document.querySelector("#count").textContent="共 "+all.length+" 篇文章 · 当前显示 "+rows.length+" 篇";document.querySelector("#list").innerHTML=rows.map(a=>'<article class="dajia-item"><h2><a href="'+esc(a.url)+'" target="_blank" rel="noopener">'+esc(a.title)+'</a></h2><p>'+esc(a.author||"作者未标注")+'　·　'+esc(a.date||"日期未标注")+'</p></article>').join("")}
+fetch("/dajia/articles.json").then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{all=d;render()}).catch(()=>{document.querySelector("#count").textContent="文章目录数据尚未发布。"});
+document.querySelector("#q").addEventListener("input",render);
+</script></body></html>
