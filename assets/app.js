@@ -1,0 +1,111 @@
+const DATA_ROOT = "data/";
+let catalog = null;
+let activeYear = null;
+const $ = (s) => document.querySelector(s);
+const escapeHTML = (s="") => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const normalize = s => String(s || "").toLocaleLowerCase().replace(/\s+/g," ").trim();
+
+async function loadJSON(path){
+  const response = await fetch(path);
+  if(!response.ok) throw new Error("无法读取 " + path + "（HTTP " + response.status + "）");
+  return response.json();
+}
+function setStats(){
+  $("#stat-years").textContent = catalog.years.length + " 年";
+  $("#stat-issues").textContent = catalog.issue_count.toLocaleString("zh-CN");
+  $("#stat-articles").textContent = catalog.article_count.toLocaleString("zh-CN");
+}
+function renderYears(){
+  const host=$("#year-list");
+  host.innerHTML=catalog.years.map(y=>`<button class="year-button" data-year="${y.year}">${y.year} 年 <small>${y.issue_count} 期</small></button>`).join("");
+  host.addEventListener("click",e=>{
+    const btn=e.target.closest("[data-year]");
+    if(btn) selectYear(Number(btn.dataset.year));
+  });
+  selectYear(catalog.years[0]?.year);
+}
+function selectYear(year){
+  activeYear=year;
+  document.querySelectorAll(".year-button").forEach(b=>b.classList.toggle("active",Number(b.dataset.year)===year));
+  const issues=catalog.issues.filter(i=>i.year===year);
+  $("#issue-list").innerHTML=issues.map(i=>`<a class="issue-card" href="#issue/${i.year}-${String(i.issue).padStart(2,"0")}"><strong>${i.year} · 第 ${i.issue} 期</strong><span>${i.article_count} 篇文章　→</span></a>`).join("");
+  $("#issue-list").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+async function showIssue(key){
+  const issue=catalog.issues.find(i=>i.path.endsWith(key+".json"));
+  if(!issue) return showMessage("没有找到这期期刊。");
+  try{
+    const data=await loadJSON(issue.path);
+    $("#reader").hidden=false;
+    $("#reader-content").innerHTML=`<a class="back-link" href="#archive">← 返回期刊目录</a><h2 class="reader-title">${escapeHTML(data.title)}</h2><p class="muted">共 ${data.article_count} 篇文章</p><div class="article-list">${data.articles.map(a=>`<div class="article-row"><a href="#article/${encodeURIComponent(a.id)}">${escapeHTML(a.title)}</a><small>${escapeHTML(a.author || "作者未标注")}</small></div>`).join("")}</div>`;
+    $("#reader").scrollIntoView({behavior:"smooth"});
+  }catch(err){showMessage(err.message);}
+}
+async function showArticle(id){
+  const issue=catalog.issues.find(i=>i.year===Number(id.slice(0,4)) && i.issue===Number(id.slice(5,7)));
+  if(!issue) return showMessage("没有找到这篇文章。");
+  try{
+    const data=await loadJSON(issue.path);
+    const article=data.articles.find(a=>a.id===id);
+    if(!article) return showMessage("没有找到这篇文章。");
+    const paragraphs=String(article.content||"").split(/\n+/).filter(Boolean).map(p=>"<p>"+escapeHTML(p)+"</p>").join("");
+    $("#reader").hidden=false;
+    $("#reader-content").innerHTML=`<a class="back-link" href="#issue/${id.slice(0,4)}-${id.slice(5,7)}">← 返回本期目录</a><article class="article-body"><h1>${escapeHTML(article.title)}</h1><div class="byline">${escapeHTML(data.title)}　·　${escapeHTML(article.author||"作者未标注")}</div>${paragraphs}</article>`;
+    $("#reader").scrollIntoView({behavior:"smooth"});
+  }catch(err){showMessage(err.message);}
+}
+function showMessage(message){
+  $("#reader").hidden=false;
+  $("#reader-content").innerHTML=`<a class="back-link" href="#archive">← 返回目录</a><p class="empty-state">${escapeHTML(message)}</p>`;
+}
+async function runSearch(query,yearFilter="all"){
+  const host=$("#search-results");
+  const q=normalize(query);
+  if(!q){host.innerHTML="";return;}
+  host.innerHTML='<p class="loading">正在检索全文，请稍候…</p>';
+  const years=yearFilter==="all"?catalog.years:catalog.years.filter(y=>String(y.year)===yearFilter);
+  try{
+    const shards=await Promise.all(years.map(y=>loadJSON(y.search_path)));
+    const results=[];
+    for(const shard of shards){
+      for(const item of shard){
+        const title=normalize(item.title), author=normalize(item.author), body=normalize(item.text);
+        if(title.includes(q)||author.includes(q)||body.includes(q)){
+          const source=String(item.text||"");
+          const at=normalize(source).indexOf(q);
+          const start=Math.max(0,at-55);
+          const snippet=at>=0?source.slice(start,Math.min(source.length,at+q.length+105)):source.slice(0,150);
+          results.push({...item,snippet});
+        }
+      }
+    }
+    results.sort((a,b)=>(normalize(b.title).includes(q)?1:0)-(normalize(a.title).includes(q)?1:0));
+    host.innerHTML=`<p class="result-count">检索“${escapeHTML(query)}”：找到 ${results.length} 篇文章</p>`+
+      (results.length?results.slice(0,250).map(r=>`<article class="result-item"><h3><a href="#article/${encodeURIComponent(r.id)}">${escapeHTML(r.title)}</a></h3><div class="result-meta">${r.year} 年第 ${r.issue} 期　·　${escapeHTML(r.author||"作者未标注")}</div><p class="result-snippet">${escapeHTML(r.snippet)}…</p></article>`).join(""):'<p class="empty-state">没有找到匹配文章，试试更短的关键词。</p>')+
+      (results.length>250?'<p class="muted">仅显示前 250 条，请缩小检索范围。</p>':"");
+  }catch(err){host.innerHTML=`<p class="empty-state">${escapeHTML(err.message)}。请确认 data/search-YYYY.json 数据文件已上传。</p>`;}
+}
+function route(){
+  const hash=decodeURIComponent(location.hash||"#");
+  const reader=$("#reader");
+  if(hash.startsWith("#issue/")){showIssue(hash.slice(7));return;}
+  if(hash.startsWith("#article/")){showArticle(hash.slice(9));return;}
+  reader.hidden=true;
+  if(hash==="#search") $("#search-input").focus({preventScroll:true});
+}
+async function init(){
+  try{
+    catalog=await loadJSON(DATA_ROOT+"index.json");
+    setStats();renderYears();
+    const yearSelect=$("#search-year");
+    catalog.years.forEach(y=>yearSelect.insertAdjacentHTML("beforeend",`<option value="${y.year}">${y.year} 年</option>`));
+    $("#search-form").addEventListener("submit",e=>{e.preventDefault();runSearch($("#search-input").value,$("#search-year").value);});
+    $("#search-year").addEventListener("change",()=>{if($("#search-input").value.trim())runSearch($("#search-input").value,$("#search-year").value);});
+    window.addEventListener("hashchange",route);route();
+  }catch(err){
+    $("#year-list").innerHTML='<p class="empty-state">网站程序已就绪，但尚未找到馆藏数据。请将解析数据包中的 data/ 文件夹上传到仓库根目录下的 data/ 文件夹，然后刷新页面。</p>';
+    $("#stat-years").textContent="待导入";$("#stat-issues").textContent="待导入";$("#stat-articles").textContent="待导入";
+    console.error(err);
+  }
+}
+document.addEventListener("DOMContentLoaded",init);
