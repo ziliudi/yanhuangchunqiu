@@ -38,7 +38,7 @@
 1. 登录 Cloudflare，进入 **Workers & Pages**，选择 **Create application → Pages → Connect to Git**。
 2. 选择 GitHub 仓库 `ziliudi/yanhuangchunqiu`。
 3. Framework preset 选择 **None**。
-4. Build command 留空；Build output directory 填 `/`（或按 Cloudflare 界面要求选择仓库根目录）。
+4. Build command 留空；Build output directory 填 `.`（仓库根目录）。
 5. 保存并部署。以后向 GitHub 的默认分支推送提交，Cloudflare Pages 会自动重新部署。
 
 ## 本地预览
