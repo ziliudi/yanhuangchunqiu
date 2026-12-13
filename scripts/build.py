@@ -51,6 +51,44 @@ def main():
     dajia_dir = ROOT / "dajia"
     if dajia_dir.exists():
         shutil.copytree(dajia_dir, OUT / "dajia")
+        # Generate first-party full-text pages for Tencent Dajia entries.
+        dajia_data_file = dajia_dir / "dajia_articles_all.json"
+        if dajia_data_file.exists():
+            dajia_articles = json.loads(dajia_data_file.read_text(encoding="utf-8"))
+            for article_index, article in enumerate(dajia_articles):
+                article_url = f"{BASE}/dajia/article/{article_index}/"
+                title = article.get("title") or "无标题"
+                author = article.get("author") or "作者未标注"
+                date = article.get("date") or article.get("published_at") or "日期未标注"
+                raw = str(article.get("content") or article.get("excerpt") or "")
+                blocks = []
+                for block in re.split(r"\n\s*\n", raw):
+                    block = block.strip()
+                    if not block:
+                        continue
+                    image_match = re.fullmatch(r"!\[([^]]*)\]\((https?://[^ )]+)\)", block)
+                    if image_match:
+                        blocks.append(f'<figure><img src="{esc(image_match.group(2))}" alt="{esc(image_match.group(1))}" loading="lazy"></figure>')
+                        continue
+                    if block.startswith("# "):
+                        continue
+                    if block.startswith("> "):
+                        blocks.append(f'<blockquote><p>{esc(block[2:])}</p></blockquote>')
+                    elif block.startswith(("- ", "* ")):
+                        items = "".join(f'<li>{esc(line[2:])}</li>' for line in block.splitlines() if line.startswith(("- ", "* ")))
+                        blocks.append(f"<ul>{items}</ul>")
+                    else:
+                        paragraph = " ".join(line.strip() for line in block.splitlines())
+                        paragraph = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", esc(paragraph))
+                        paragraph = re.sub(r"\*(.+?)\*", r"<em>\1</em>", paragraph)
+                        blocks.append(f"<p>{paragraph}</p>")
+                source = article.get("source") or ""
+                source_link = f'<p class="dajia-source">原始来源：<a href="{esc(source)}" target="_blank" rel="noopener">查看原文出处 ↗</a></p>' if source.startswith("https://") else ""
+                body = f'<article class="dajia-full-article"><p><a class="back-link" href="/dajia/">← 返回腾讯·大家文章目录</a></p><p class="eyebrow">TENCENT DAJIA · ARCHIVE</p><h1>{esc(title)}</h1><p class="dajia-byline">{esc(author)}　·　{esc(date)}</p><div class="dajia-content">{"".join(blocks)}</div>{source_link}</article>'
+                schema = {"@context":"https://schema.org","@type":"Article","headline":title,"author":{"@type":"Person","name":author},"datePublished":date,"url":article_url,"inLanguage":"zh-CN"}
+                target = OUT / "dajia" / "article" / str(article_index) / "index.html"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(page(f"{title}｜腾讯·大家文章档案", excerpt(raw), article_url, body, schema), encoding="utf-8")
     shutil.copytree(DATA, OUT / "data")
     catalog = json.loads((DATA / "index.json").read_text(encoding="utf-8"))
     urls = [BASE + "/"]
