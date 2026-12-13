@@ -1,0 +1,79 @@
+{
+  "source_file": "炎黄春秋(1999~2010合集).epub",
+  "epub_entries": 2749,
+  "years": [
+    "1999",
+    "2000",
+    "2001",
+    "2002",
+    "2003",
+    "2004",
+    "2005",
+    "2006",
+    "2007",
+    "2008",
+    "2009",
+    "2010"
+  ],
+  "year_issue_article_counts": {
+    "1999": {
+      "issues": 3,
+      "articles": 58
+    },
+    "2000": {
+      "issues": 12,
+      "articles": 218
+    },
+    "2001": {
+      "issues": 12,
+      "articles": 269
+    },
+    "2002": {
+      "issues": 12,
+      "articles": 253
+    },
+    "2003": {
+      "issues": 12,
+      "articles": 251
+    },
+    "2004": {
+      "issues": 12,
+      "articles": 246
+    },
+    "2005": {
+      "issues": 12,
+      "articles": 242
+    },
+    "2006": {
+      "issues": 12,
+      "articles": 245
+    },
+    "2007": {
+      "issues": 12,
+      "articles": 233
+    },
+    "2008": {
+      "issues": 11,
+      "articles": 197
+    },
+    "2009": {
+      "issues": 12,
+      "articles": 236
+    },
+    "2010": {
+      "issues": 12,
+      "articles": 268
+    }
+  },
+  "total_issues": 134,
+  "total_articles": 2716,
+  "missing_article_files": [],
+  "articles_without_body_text": [],
+  "articles_without_explicit_author_field": 488,
+  "notes": [
+    "期号以各年度 book-toc.html 中文章条目标注的“YYYY年第N期”为准，不按 chapter 文件序号推断。",
+    "作者字段仅在目录文本明确出现“作者：/作者:”时填入；没有明确标记的条目保留空字符串，避免猜测。",
+    "正文从对应 chapter HTML 的段落、引用块和列表节点提取，保留段落换行。",
+    "EPUB 中仅发现封面图片；文章引用的外部图片资源未见独立图片文件。"
+  ]
+}
