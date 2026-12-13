@@ -85,6 +85,24 @@ async function runSearch(query,yearFilter="all"){
       (results.length>250?'<p class="muted">仅显示前 250 条，请缩小检索范围。</p>':"");
   }catch(err){host.innerHTML=`<p class="empty-state">${escapeHTML(err.message)}。请确认 data/search-YYYY.json 数据文件已上传。</p>`;}
 }
+async function renderFeatured(){
+  const host=$("#featured-list");
+  try{
+    const items=await loadJSON(DATA_ROOT+"featured.json");
+    const shuffled=[...items];
+    for(let i=shuffled.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+    }
+    host.innerHTML=shuffled.slice(0,5).map((a,i)=>`<article class="featured-card">
+      <div class="featured-number">0${i+1}</div>
+      <h3><a href="#article/${encodeURIComponent(a.id)}">${escapeHTML(a.title)}</a></h3>
+      <div class="featured-meta">${a.year} 年第 ${a.issue} 期　·　${escapeHTML(a.author||"作者未标注")}</div>
+      <p>${escapeHTML(a.summary)}</p>
+      <a class="featured-read" href="#article/${encodeURIComponent(a.id)}">阅读全文 →</a>
+    </article>`).join("");
+  }catch(err){host.innerHTML='<p class="empty-state">精选文章暂时无法读取。</p>';console.error(err);}
+}
 function route(){
   const hash=decodeURIComponent(location.hash||"#");
   const reader=$("#reader");
@@ -96,7 +114,7 @@ function route(){
 async function init(){
   try{
     catalog=await loadJSON(DATA_ROOT+"index.json");
-    setStats();renderYears();
+    setStats();renderYears();renderFeatured();
     const yearSelect=$("#search-year");
     catalog.years.forEach(y=>yearSelect.insertAdjacentHTML("beforeend",`<option value="${y.year}">${y.year} 年</option>`));
     $("#search-form").addEventListener("submit",e=>{e.preventDefault();runSearch($("#search-input").value,$("#search-year").value);});
