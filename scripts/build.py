@@ -35,7 +35,7 @@ def page(title, description, canonical, body, schema):
 <a class="brand" href="/" aria-label="炎黃春秋 ChinaStory 首页"><img src="/assets/brand.svg" alt="炎黃春秋 CHINASTORY" class="brand-logo"></a>
 <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="展开导航"><span></span><span></span><span></span></button>
 <nav class="top-nav" id="site-navigation" aria-label="主导航"><a href="/dajia/">腾讯·大家</a><a href="/#archive">期刊目录</a><a href="/#search">全文检索</a><a href="/about/">杂志沿革</a><a href="/#about">关于本站</a></nav>
-<script>const t=document.querySelector(".nav-toggle"),n=document.querySelector("#site-navigation");t?.addEventListener("click",()=>{{const e=t.getAttribute("aria-expanded")==="true";t.setAttribute("aria-expanded",String(!e));n.classList.toggle("is-open",!e)});n?.addEventListener("click",e=>{{if(e.target.closest("a")){{n.classList.remove("is-open");t.setAttribute("aria-expanded","false")}}}});</script>
+<script>const t=document.querySelector(".nav-toggle"),n=document.querySelector("#site-navigation");t?.addEventListener("click",()=>{{const e=t.getAttribute("aria-expanded")==="true";t.setAttribute("aria-expanded",String(!e));n.classList.toggle("is-open",!e)}});n?.addEventListener("click",e=>{{if(e.target.closest("a")){{n.classList.remove("is-open");t.setAttribute("aria-expanded","false")}}}});</script>
 </div></header><main class="reader-section" style="display:block;max-width:900px;margin:48px auto;padding:0 22px">
 {body}
 </main><footer><span>炎黄春秋 · 数字杂志阅览室</span><span>1999—2010</span></footer></body></html>'''
