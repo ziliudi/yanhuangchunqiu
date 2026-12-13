@@ -1,0 +1,46 @@
+name: Import magazine archive
+
+on:
+  push:
+    paths:
+      - "import/yanhuang-data-part-*.bin"
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check uploaded parts
+        id: check
+        run: |
+          if [ -f import/yanhuang-data-part-1.bin ] && [ -f import/yanhuang-data-part-2.bin ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Waiting for both archive parts."
+          fi
+      - name: Reassemble and extract
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          cat import/yanhuang-data-part-1.bin import/yanhuang-data-part-2.bin > /tmp/archive.zip
+          unzip -t /tmp/archive.zip
+          mkdir -p /tmp/yanhuang
+          unzip -q /tmp/archive.zip -d /tmp/yanhuang
+          test -f /tmp/yanhuang/data/index.json
+          rm -rf data
+          cp -R /tmp/yanhuang/data ./data
+          cp /tmp/yanhuang/PARSE-REPORT.json ./PARSE-REPORT.json
+          rm -rf import
+      - name: Commit extracted data
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data PARSE-REPORT.json import
+          git commit -m "Import parsed magazine archive"
+          git push
