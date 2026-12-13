@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<rect width="64" height="64" rx="8" fill="#eee2cd"/>
+<path d="M7 49 C14 13 42 8 57 12" fill="none" stroke="#a88c68" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+<path d="M8 54 H56" stroke="#9a8060" stroke-width="1"/>
+<g fill="#29231f" font-family="'Noto Serif TC','Noto Serif CJK TC','Songti TC','PMingLiU',serif" font-size="22" font-weight="700" text-anchor="middle">
+<text x="21" y="29">炎</text><text x="43" y="29">黃</text><text x="21" y="51">春</text><text x="43" y="51">秋</text>
+</g></svg>
