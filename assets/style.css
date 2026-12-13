@@ -26,3 +26,5 @@
 .featured-card p{font:14px/1.9 var(--serif);color:#58625b;margin:0 0 14px}
 .featured-read{font-size:13px;font-weight:700;color:var(--green);border-bottom:1px solid var(--gold);padding-bottom:3px}
 @media(max-width:760px){.featured-section{padding:46px 0}.featured-grid{grid-template-columns:1fr}.featured-card{padding:21px 20px 20px 55px;min-height:0}.featured-number{left:17px;top:22px}.featured-card h3{font-size:18px}}
+
+.featured-actions{display:flex;align-items:center;gap:16px}.refresh-button{border:1px solid var(--green);background:transparent;color:var(--green);padding:9px 16px;font:600 13px var(--sans);cursor:pointer;white-space:nowrap;transition:.2s}.refresh-button:hover{background:var(--green);color:white}.refresh-button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}@media(max-width:760px){.featured-actions{width:100%;justify-content:space-between}}
