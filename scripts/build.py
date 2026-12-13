@@ -48,6 +48,9 @@ def main():
     if verification.exists():
         shutil.copy2(verification, OUT / verification.name)
     shutil.copytree(ROOT / "assets", OUT / "assets")
+    dajia_dir = ROOT / "dajia"
+    if dajia_dir.exists():
+        shutil.copytree(dajia_dir, OUT / "dajia")
     shutil.copytree(DATA, OUT / "data")
     catalog = json.loads((DATA / "index.json").read_text(encoding="utf-8"))
     urls = [BASE + "/"]
