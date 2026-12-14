@@ -5,9 +5,15 @@ const $ = (s) => document.querySelector(s);
 const escapeHTML = (s="") => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const normalize = s => String(s || "").toLocaleLowerCase().replace(/\s+/g," ").trim();
 function infer2009Author(title){
-  const value=String(title||"");
-  const suffix=value.slice(value.lastIndexOf("·")+1).replace(/\s/g,"").trim();
-  return value.includes("·") && /^[\u4e00-\u9fff]{2,3}$/.test(suffix) ? suffix : "";
+  const value=String(title||"").trim();
+  if(value.includes("·")){
+    const suffix=value.slice(value.lastIndexOf("·")+1).replace(/\s/g,"").trim();
+    return /^[\u4e00-\u9fff]{2,12}$/.test(suffix) ? suffix : "";
+  }
+  const match=value.match(/\s+([\u4e00-\u9fff](?:\s*[\u4e00-\u9fff]){1,7})$/);
+  if(!match) return "";
+  const suffix=match[1].replace(/\s/g,"");
+  return /^[\u4e00-\u9fff]{2,8}$/.test(suffix) ? suffix : "";
 }
 
 async function loadJSON(path){
