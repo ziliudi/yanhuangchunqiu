@@ -53,7 +53,7 @@ async function findAuthorArticles(author,currentId){
     authorIndexPromise=Promise.all(catalog.years.map(y=>loadJSON(y.search_path))).then(shards=>shards.flat());
   }
   const articles=await authorIndexPromise;
-  return articles.filter(a=>{const itemAuthor=a.author || (a.year===2009 ? infer2009Author(a.title) : "");return a.id!==currentId && String(itemAuthor).trim()===author.trim();})
+  return articles.filter(a=>{const itemAuthor=a.author || ((a.year===2009 || a.year===2010) ? infer2009Author(a.title) : "");return a.id!==currentId && String(itemAuthor).trim()===author.trim();})
     .sort((a,b)=>a.year-b.year || a.issue-b.issue);
 }
 async function renderAuthorArticles(author,currentId){
@@ -98,7 +98,7 @@ async function runSearch(query,yearFilter="all"){
     const results=[];
     for(const shard of shards){
       for(const item of shard){
-        const displayAuthor=item.author || (item.year===2009 ? infer2009Author(item.title) : "");
+        const displayAuthor=item.author || ((item.year===2009 || item.year===2010) ? infer2009Author(item.title) : "");
         const title=normalize(item.title), author=normalize(displayAuthor), body=normalize(item.text);
         if(title.includes(q)||author.includes(q)||body.includes(q)){
           const source=String(item.text||"");
