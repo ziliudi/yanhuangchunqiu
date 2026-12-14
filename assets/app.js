@@ -42,7 +42,7 @@ async function showIssue(key){
   try{
     const data=await loadJSON(issue.path);
     $("#reader").hidden=false;
-    $("#reader-content").innerHTML=`<a class="back-link" href="#archive">← 返回期刊目录</a><h2 class="reader-title">${escapeHTML(data.title)}</h2><p class="muted">共 ${data.article_count} 篇文章</p><div class="article-list">${data.articles.map(a=>`<div class="article-row"><a href="#article/${encodeURIComponent(a.id)}">${escapeHTML(a.title)}</a><small>${escapeHTML(a.author || "作者未标注")}</small></div>`).join("")}</div>`;
+    $("#reader-content").innerHTML=`<a class="back-link" href="#archive">← 返回期刊目录</a><h2 class="reader-title">${escapeHTML(data.title)}</h2><p class="muted">共 ${data.article_count} 篇文章</p><div class="article-list">${data.articles.map(a=>`<div class="article-row"><a href="#article/${encodeURIComponent(a.id)}">${escapeHTML(a.title)}</a><small>${escapeHTML(a.author || ((a.year===2009 || a.year===2010) ? infer2009Author(a.title) : "") || "作者未标注")}</small></div>`).join("")}</div>`;
     $("#reader").scrollIntoView({behavior:"smooth"});
   }catch(err){showMessage(err.message);}
 }
@@ -78,7 +78,7 @@ async function showArticle(id){
     if(!article) return showMessage("没有找到这篇文章。");
     const paragraphs=String(article.content||"").split(/\n+/).filter(Boolean).map(p=>"<p>"+escapeHTML(p)+"</p>").join("");
     $("#reader").hidden=false;
-    $("#reader-content").innerHTML=`<a class="back-link" href="#issue/${id.slice(0,4)}-${id.slice(5,7)}">← 返回本期目录</a><article class="article-body"><h1>${escapeHTML(article.title)}</h1><div class="byline">${escapeHTML(data.title)}　·　${escapeHTML(article.author||"作者未标注")}</div>${paragraphs}</article>${article.author ? `<section class="author-articles" id="author-articles"><p class="loading">正在查找作者的其他文章…</p></section>` : ""}`;
+    $("#reader-content").innerHTML=`<a class="back-link" href="#issue/${id.slice(0,4)}-${id.slice(5,7)}">← 返回本期目录</a><article class="article-body"><h1>${escapeHTML(article.title)}</h1><div class="byline">${escapeHTML(data.title)}　·　${escapeHTML(article.author || ((article.year===2009 || article.year===2010) ? infer2009Author(article.title) : "") || "作者未标注")}</div>${paragraphs}</article>${article.author ? `<section class="author-articles" id="author-articles"><p class="loading">正在查找作者的其他文章…</p></section>` : ""}`;
     if(article.author) renderAuthorArticles(String(article.author).trim(),id);
     $("#reader").scrollIntoView({behavior:"smooth"});
   }catch(err){showMessage(err.message);}
