@@ -4,6 +4,11 @@ let activeYear = null;
 const $ = (s) => document.querySelector(s);
 const escapeHTML = (s="") => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const normalize = s => String(s || "").toLocaleLowerCase().replace(/\s+/g," ").trim();
+function infer2009Author(title){
+  const value=String(title||"");
+  const suffix=value.slice(value.lastIndexOf("·")+1).replace(/\s/g,"").trim();
+  return value.includes("·") && /^[\u4e00-\u9fff]{2,3}$/.test(suffix) ? suffix : "";
+}
 
 async function loadJSON(path){
   const response = await fetch(path);
@@ -93,13 +98,13 @@ async function runSearch(query,yearFilter="all"){
     const results=[];
     for(const shard of shards){
       for(const item of shard){
-        const title=normalize(item.title), author=normalize(item.author), body=normalize(item.text);
+        const displayAuthor=item.author || (item.year===2009 ? infer2009Author(item.title) : "");\n        const title=normalize(item.title), author=normalize(displayAuthor), body=normalize(item.text);
         if(title.includes(q)||author.includes(q)||body.includes(q)){
           const source=String(item.text||"");
           const at=normalize(source).indexOf(q);
           const start=Math.max(0,at-55);
           const snippet=at>=0?source.slice(start,Math.min(source.length,at+q.length+105)):source.slice(0,150);
-          results.push({...item,snippet});
+          results.push({...item,author:displayAuthor,snippet});
         }
       }
     }
