@@ -41,6 +41,29 @@ async function showIssue(key){
     $("#reader").scrollIntoView({behavior:"smooth"});
   }catch(err){showMessage(err.message);}
 }
+let authorIndexPromise = null;
+async function findAuthorArticles(author,currentId){
+  if(!author) return [];
+  if(!authorIndexPromise){
+    authorIndexPromise=Promise.all(catalog.years.map(y=>loadJSON(y.search_path))).then(shards=>shards.flat());
+  }
+  const articles=await authorIndexPromise;
+  return articles.filter(a=>a.id!==currentId && String(a.author||"").trim()===author.trim())
+    .sort((a,b)=>a.year-b.year || a.issue-b.issue);
+}
+async function renderAuthorArticles(author,currentId){
+  const host=$("#author-articles");
+  if(!host || !author) return;
+  try{
+    const matches=await findAuthorArticles(author,currentId);
+    host.innerHTML=matches.length
+      ? `<h2>作者其他文章</h2><ul>${matches.map(a=>`<li><a href="#article/${encodeURIComponent(a.id)}">${escapeHTML(a.title)}</a><small>${a.year} 年第 ${a.issue} 期</small></li>`).join("")}</ul>`
+      : '<p class="muted">暂未找到这位作者的其他文章。</p>';
+  }catch(err){
+    host.innerHTML='<p class="muted">作者文章列表暂时无法读取。</p>';
+    console.error(err);
+  }
+}
 async function showArticle(id){
   const issue=catalog.issues.find(i=>i.year===Number(id.slice(0,4)) && i.issue===Number(id.slice(5,7)));
   if(!issue) return showMessage("没有找到这篇文章。");
@@ -50,7 +73,8 @@ async function showArticle(id){
     if(!article) return showMessage("没有找到这篇文章。");
     const paragraphs=String(article.content||"").split(/\n+/).filter(Boolean).map(p=>"<p>"+escapeHTML(p)+"</p>").join("");
     $("#reader").hidden=false;
-    $("#reader-content").innerHTML=`<a class="back-link" href="#issue/${id.slice(0,4)}-${id.slice(5,7)}">← 返回本期目录</a><article class="article-body"><h1>${escapeHTML(article.title)}</h1><div class="byline">${escapeHTML(data.title)}　·　${escapeHTML(article.author||"作者未标注")}</div>${paragraphs}</article>`;
+    $("#reader-content").innerHTML=`<a class="back-link" href="#issue/${id.slice(0,4)}-${id.slice(5,7)}">← 返回本期目录</a><article class="article-body"><h1>${escapeHTML(article.title)}</h1><div class="byline">${escapeHTML(data.title)}　·　${escapeHTML(article.author||"作者未标注")}</div>${paragraphs}</article>${article.author ? `<section class="author-articles" id="author-articles"><p class="loading">正在查找作者的其他文章…</p></section>` : ""}`;
+    if(article.author) renderAuthorArticles(String(article.author).trim(),id);
     $("#reader").scrollIntoView({behavior:"smooth"});
   }catch(err){showMessage(err.message);}
 }
