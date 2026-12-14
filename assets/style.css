@@ -61,3 +61,14 @@
 .dajia-content blockquote{margin:18px 0;padding:8px 18px;border-left:3px solid var(--gold);background:#eee8dc;color:var(--muted)}
 .dajia-content ul{padding-left:1.5em;margin:0 0 1.2em}
 .dajia-source a{color:var(--green);text-decoration:underline}
+
+
+/* Other articles by the same author */
+.author-articles{max-width:780px;margin:28px auto 0;padding:24px clamp(22px,6vw,76px);border:1px solid var(--line);background:var(--white)}
+.author-articles h2{font:600 19px var(--serif);color:var(--green);margin:0 0 12px}
+.author-articles ul{list-style:none;padding:0;margin:0}
+.author-articles li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)}
+.author-articles li:last-child{border-bottom:0}
+.author-articles li a{font:500 14px var(--serif)}
+.author-articles li a:hover{color:var(--gold)}
+.author-articles li small{flex:0 0 auto;color:var(--muted);font-size:12px}
