@@ -98,7 +98,8 @@ async function runSearch(query,yearFilter="all"){
     const results=[];
     for(const shard of shards){
       for(const item of shard){
-        const displayAuthor=item.author || (item.year===2009 ? infer2009Author(item.title) : "");\n        const title=normalize(item.title), author=normalize(displayAuthor), body=normalize(item.text);
+        const displayAuthor=item.author || (item.year===2009 ? infer2009Author(item.title) : "");
+        const title=normalize(item.title), author=normalize(displayAuthor), body=normalize(item.text);
         if(title.includes(q)||author.includes(q)||body.includes(q)){
           const source=String(item.text||"");
           const at=normalize(source).indexOf(q);
