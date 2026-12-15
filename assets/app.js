@@ -95,8 +95,10 @@ function showMessage(message){
 }
 async function runSearch(query,yearFilter="all"){
   const host=$("#search-results");
+  // 连续词组按原样匹配；空格分隔的多个关键词按 AND 关系匹配。
   const q=normalize(query);
-  if(!q){host.innerHTML="";return;}
+  const terms=q.split(" ").filter(Boolean);
+  if(!terms.length){host.innerHTML="";return;}
   host.innerHTML='<p class="loading">正在检索全文，请稍候…</p>';
   const years=yearFilter==="all"?catalog.years:catalog.years.filter(y=>String(y.year)===yearFilter);
   try{
@@ -106,11 +108,14 @@ async function runSearch(query,yearFilter="all"){
       for(const item of shard){
         const displayAuthor=item.author || ((item.year===2009 || item.year===2010) ? infer2009Author(item.title) : "");
         const title=normalize(item.title), author=normalize(displayAuthor), body=normalize(item.text);
-        if(title.includes(q)||author.includes(q)||body.includes(q)){
+        // 关键词可以分别出现在标题、作者或正文中，不要求原文也包含输入空格。
+        const searchable=title+" "+author+" "+body;
+        if(terms.every(term=>searchable.includes(term))){
           const source=String(item.text||"");
-          const at=normalize(source).indexOf(q);
+          const bodyTerm=terms.find(term=>normalize(source).includes(term));
+          const at=bodyTerm?normalize(source).indexOf(bodyTerm):-1;
           const start=Math.max(0,at-55);
-          const snippet=at>=0?source.slice(start,Math.min(source.length,at+q.length+105)):source.slice(0,150);
+          const snippet=at>=0?source.slice(start,Math.min(source.length,at+bodyTerm.length+105)):source.slice(0,150);
           results.push({...item,author:displayAuthor,snippet});
         }
       }
