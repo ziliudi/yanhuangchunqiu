@@ -114,16 +114,117 @@ async function renderAuthorArticles(author,currentId){
     console.error(err);
   }
 }
+const READER_PREF_KEY = "yhc-reader-preferences";
+const READER_PROGRESS_KEY = "yhc-reader-progress";
+let progressSaveTimer = null;
+
+function getReaderPreferences(){
+  try{return JSON.parse(localStorage.getItem(READER_PREF_KEY)||"{}");}
+  catch{return {};}
+}
+function applyReaderPreferences(){
+  const prefs=getReaderPreferences();
+  const body=$(".article-body");
+  if(!body) return;
+  const fontSize=Math.min(24,Math.max(14,Number(prefs.fontSize)||16));
+  const lineHeight=Math.min(2.8,Math.max(1.6,Number(prefs.lineHeight)||2.15));
+  body.style.setProperty("--reader-font-size",fontSize+"px");
+  body.style.setProperty("--reader-line-height",lineHeight);
+  $("#reader-font-value").textContent=fontSize+"px";
+  $("#reader-line-value").textContent=lineHeight.toFixed(2);
+  $("#reader-night-toggle").setAttribute("aria-pressed",String(Boolean(prefs.night)));
+  $("#reader-night-toggle").textContent=prefs.night?"☀ 日间模式":"☾ 夜间模式";
+  body.classList.toggle("reader-night",Boolean(prefs.night));
+}
+function saveReaderPreferences(prefs){
+  try{localStorage.setItem(READER_PREF_KEY,JSON.stringify(prefs));}catch(e){}
+  applyReaderPreferences();
+}
+function getProgressMap(){
+  try{return JSON.parse(localStorage.getItem(READER_PROGRESS_KEY)||"{}");}
+  catch{return {};}
+}
+function saveArticleProgress(id){
+  const body=$(".article-body");
+  if(!body || !id) return;
+  const max=Math.max(1,document.documentElement.scrollHeight-window.innerHeight);
+  const percent=Math.max(0,Math.min(100,Math.round(window.scrollY/max*100)));
+  const map=getProgressMap();
+  map[id]={percent,updatedAt:Date.now()};
+  try{localStorage.setItem(READER_PROGRESS_KEY,JSON.stringify(map));}catch(e){}
+  const bar=$("#reader-progress-fill");
+  const label=$("#reader-progress-label");
+  if(bar) bar.style.width=percent+"%";
+  if(label) label.textContent="阅读进度 "+percent+"%";
+}
+function restoreArticleProgress(id){
+  const saved=getProgressMap()[id];
+  const prompt=$("#reader-resume");
+  if(!saved || saved.percent<5 || saved.percent>95 || !prompt) return;
+  prompt.hidden=false;
+  prompt.querySelector("button").addEventListener("click",()=>{
+    const max=Math.max(1,document.documentElement.scrollHeight-window.innerHeight);
+    window.scrollTo({top:max*saved.percent/100,behavior:"smooth"});
+    prompt.hidden=true;
+  },{once:true});
+}
+function bindReaderControls(id){
+  const prefs=getReaderPreferences();
+  $("#reader-font-decrease").addEventListener("click",()=>{
+    const p=getReaderPreferences();p.fontSize=Math.max(14,(Number(p.fontSize)||16)-1);saveReaderPreferences(p);
+  });
+  $("#reader-font-increase").addEventListener("click",()=>{
+    const p=getReaderPreferences();p.fontSize=Math.min(24,(Number(p.fontSize)||16)+1);saveReaderPreferences(p);
+  });
+  $("#reader-line-decrease").addEventListener("click",()=>{
+    const p=getReaderPreferences();p.lineHeight=Math.max(1.6,Math.round(((Number(p.lineHeight)||2.15)-.1)*100)/100);saveReaderPreferences(p);
+  });
+  $("#reader-line-increase").addEventListener("click",()=>{
+    const p=getReaderPreferences();p.lineHeight=Math.min(2.8,Math.round(((Number(p.lineHeight)||2.15)+.1)*100)/100);saveReaderPreferences(p);
+  });
+  $("#reader-night-toggle").addEventListener("click",()=>{
+    const p=getReaderPreferences();p.night=!p.night;saveReaderPreferences(p);
+  });
+  applyReaderPreferences();
+  const update=()=>saveArticleProgress(id);
+  window.removeEventListener("scroll",window.__yhcReaderScrollHandler);
+  window.__yhcReaderScrollHandler=()=>{
+    if(progressSaveTimer) return;
+    progressSaveTimer=setTimeout(()=>{progressSaveTimer=null;update();},250);
+  };
+  window.addEventListener("scroll",window.__yhcReaderScrollHandler,{passive:true});
+  window.addEventListener("pagehide",update,{once:true});
+  requestAnimationFrame(()=>{update();restoreArticleProgress(id);});
+}
 async function showArticle(id){
   const issue=catalog.issues.find(i=>i.year===Number(id.slice(0,4)) && i.issue===Number(id.slice(5,7)));
   if(!issue) return showMessage("没有找到这篇文章。");
   try{
     const data=await loadJSON(issue.path);
-    const article=data.articles.find(a=>a.id===id);
+    const articleIndex=data.articles.findIndex(a=>a.id===id);
+    const article=data.articles[articleIndex];
     if(!article) return showMessage("没有找到这篇文章。");
+    const author=article.author || ((issue.year===2009 || issue.year===2010) ? infer2009Author(article.title) : "") || "作者未标注";
+    const previous=data.articles[articleIndex-1];
+    const next=data.articles[articleIndex+1];
     const paragraphs=String(article.content||"").split(/\n+/).filter(Boolean).map(p=>"<p>"+escapeHTML(p)+"</p>").join("");
     $("#reader").hidden=false;
-    $("#reader-content").innerHTML=`<a class="back-link" href="#issue/${id.slice(0,4)}-${id.slice(5,7)}">← 返回本期目录</a><article class="article-body"><h1>${escapeHTML(article.title)}</h1><div class="byline">${escapeHTML(data.title)}　·　${escapeHTML(article.author || ((Number(id.slice(0,4))===2009 || Number(id.slice(0,4))===2010) ? infer2009Author(article.title) : "") || "作者未标注")}</div>${paragraphs}</article>${article.author ? `<section class="author-articles" id="author-articles"><p class="loading">正在查找作者的其他文章…</p></section>` : ""}`;
+    $("#reader-content").innerHTML=`<a class="back-link" href="#issue/${id.slice(0,4)}-${id.slice(5,7)}">← 返回本期目录</a>
+      <div class="reader-toolbar" aria-label="阅读设置">
+        <div class="reader-control-group"><span>字体</span><button type="button" id="reader-font-decrease" aria-label="减小字体">A−</button><output id="reader-font-value">16px</output><button type="button" id="reader-font-increase" aria-label="增大字体">A+</button></div>
+        <div class="reader-control-group"><span>行距</span><button type="button" id="reader-line-decrease" aria-label="缩小行距">−</button><output id="reader-line-value">2.15</output><button type="button" id="reader-line-increase" aria-label="增大行距">＋</button></div>
+        <button type="button" class="reader-night-button" id="reader-night-toggle" aria-pressed="false">☾ 夜间模式</button>
+      </div>
+      <div class="reader-progress" role="progressbar" aria-label="文章阅读进度" aria-valuemin="0" aria-valuemax="100"><span id="reader-progress-fill"></span></div>
+      <p class="reader-progress-label" id="reader-progress-label">阅读进度 0%</p>
+      <p class="reader-resume" id="reader-resume" hidden>检测到上次阅读位置。<button type="button">继续上次阅读</button></p>
+      <article class="article-body"><h1>${escapeHTML(article.title)}</h1><div class="byline">${escapeHTML(data.title)}　·　${escapeHTML(author)}</div>${paragraphs}</article>
+      <nav class="article-navigation" aria-label="文章导航">
+        ${previous?'<a href="#article/'+encodeURIComponent(previous.id)+'">← 上一篇：'+escapeHTML(previous.title)+'</a>':'<span class="muted">已经是本期第一篇</span>'}
+        ${next?'<a href="#article/'+encodeURIComponent(next.id)+'">下一篇：'+escapeHTML(next.title)+' →</a>':'<span class="muted">已经是本期最后一篇</span>'}
+      </nav>
+      ${article.author ? '<section class="author-articles" id="author-articles"><p class="loading">正在查找作者的其他文章…</p></section>' : ""}`;
+    bindReaderControls(id);
     if(article.author) renderAuthorArticles(String(article.author).trim(),id);
     $("#reader").scrollIntoView({behavior:"smooth"});
   }catch(err){showMessage(err.message);}
