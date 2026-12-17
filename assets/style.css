@@ -72,3 +72,24 @@
 .author-articles li a{font:500 14px var(--serif)}
 .author-articles li a:hover{color:var(--gold)}
 .author-articles li small{flex:0 0 auto;color:var(--muted);font-size:12px}
+
+
+/* Annual table of contents, grouped by issue */
+.annual-directory{display:block;margin-top:28px}
+.annual-directory-heading{margin:0 0 18px}
+.annual-directory-heading h3{font:600 21px var(--serif);color:var(--green);margin:0 0 5px}
+.annual-directory-heading p{font-size:13px;color:var(--muted);margin:0}
+.annual-issue{background:var(--white);border:1px solid var(--line);margin:0 0 10px}
+.annual-issue summary{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 18px;cursor:pointer;list-style:none}
+.annual-issue summary::-webkit-details-marker{display:none}
+.annual-issue summary:after{content:"＋";color:var(--gold);font-size:18px}
+.annual-issue[open] summary:after{content:"－"}
+.annual-issue summary strong{font:600 16px var(--serif);color:var(--green)}
+.annual-issue summary span{font-size:12px;color:var(--muted);margin-left:auto}
+.annual-articles{padding:0 18px 12px;border-top:1px solid var(--line)}
+.annual-article{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-bottom:1px solid #e9e5dc}
+.annual-article:last-child{border-bottom:0}
+.annual-article a{font:500 14px var(--serif)}
+.annual-article a:hover{color:var(--gold)}
+.annual-article small{flex:0 0 auto;color:var(--muted);font-size:11px}
+@media(max-width:520px){.annual-article{display:block}.annual-article small{display:block;margin-top:2px}.annual-issue summary{padding:13px 14px}.annual-articles{padding:0 14px 10px}}
