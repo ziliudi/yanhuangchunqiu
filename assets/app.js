@@ -228,10 +228,10 @@ let searchRequestId = 0;
 const SEARCH_PAGE_SIZE = 20;
 
 function tokenizeChinese(text) {
-  const chunks = String(text || "").toLocaleLowerCase().match(/[\\u3400-\\u9fff]+|[a-z0-9]+/gi) || [];
+  const chunks = String(text || "").toLocaleLowerCase().match(/[㐀-鿿]+|[a-z0-9]+/gi) || [];
   const tokens = [];
   for (const chunk of chunks) {
-    if (/^[\\u3400-\\u9fff]+$/.test(chunk)) {
+    if (/^[㐀-鿿]+$/.test(chunk)) {
       if (chunk.length === 1) tokens.push(chunk);
       else for (let i = 0; i < chunk.length - 1; i++) tokens.push(chunk.slice(i, i + 2));
     } else tokens.push(chunk);
