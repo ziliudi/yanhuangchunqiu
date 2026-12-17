@@ -26,31 +26,25 @@ const HOT_TAG_CANDIDATES=[
   "大跃进","文化大革命","文革","反右","改革开放","民主","宪政","知识分子","辛亥革命","抗日战争",
   "张闻天","胡适","朱德","陈毅","右派","三年困难时期","人民公社","言论自由","政治体制改革","开国大典"
 ];
-function renderHotTags(){
+async function renderHotTags(){
   const host=$("#hot-tags");
   if(!host) return;
-  const counts=Object.fromEntries(HOT_TAG_CANDIDATES.map(tag=>[tag,0]));
-  const seen=new Set();
-  catalog.issues.forEach(issue=>{
-    // 只统计标题，避免正文中的偶然提及影响热门程度。
-    loadJSON(issue.path).then(data=>data.articles.forEach(article=>{
-      if(!seen.has(article.id)){
-        seen.add(article.id);
-        const title=String(article.title||"");
-        HOT_TAG_CANDIDATES.forEach(tag=>{if(title.includes(tag)) counts[tag]++;});
-      }
-    })).then(()=>{
-      if(seen.size===catalog.article_count){
-        const selected=HOT_TAG_CANDIDATES.map(tag=>({tag,count:counts[tag]})).filter(x=>x.count>0)
-          .sort((a,b)=>b.count-a.count || a.tag.localeCompare(b.tag,"zh-CN")).slice(0,20);
-        const max=selected[0]?.count||1, min=selected[selected.length-1]?.count||1;
-        host.innerHTML=selected.map(({tag,count})=>{
-          const level=max===min?3:Math.max(1,Math.min(5,Math.round(1+(count-min)/(max-min)*4)));
-          return `<button type="button" class="hot-tag tag-size-${level}" data-tag="${escapeHTML(tag)}" title="${count} 篇文章标题提及">${escapeHTML(tag)}<small>${count}</small></button>`;
-        }).join("");
-      }
-    }).catch(err=>{console.error("热门标签统计失败",err);});
-  });
+  try{
+    // 按年度读取检索索引，只需 12 个请求；统计范围仅限文章标题。
+    const shards=await Promise.all(catalog.years.map(year=>loadJSON(year.search_path)));
+    const articles=shards.flat();
+    const selected=HOT_TAG_CANDIDATES.map(tag=>({tag,count:articles.reduce((n,item)=>n+(String(item.title||"").includes(tag)?1:0),0)}))
+      .filter(item=>item.count>0)
+      .sort((a,b)=>b.count-a.count || a.tag.localeCompare(b.tag,"zh-CN")).slice(0,20);
+    const max=selected[0]?.count||1, min=selected[selected.length-1]?.count||1;
+    host.innerHTML=selected.map(({tag,count})=>{
+      const level=max===min?3:Math.max(1,Math.min(5,Math.round(1+(count-min)/(max-min)*4)));
+      return `<button type="button" class="hot-tag tag-size-${level}" data-tag="${escapeHTML(tag)}" title="${count} 篇文章标题提及">${escapeHTML(tag)}<small>${count}</small></button>`;
+    }).join("");
+  }catch(err){
+    host.innerHTML='<p class="empty-state">热门标签暂时无法读取。</p>';
+    console.error("热门标签统计失败",err);
+  }
   host.addEventListener("click",e=>{
     const button=e.target.closest("[data-tag]");
     if(!button) return;
