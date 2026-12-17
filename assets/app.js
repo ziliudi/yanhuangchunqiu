@@ -22,25 +22,12 @@ const HOT_TAG_CANDIDATES=[
   "大跃进","文化大革命","文革","反右","改革开放","民主","宪政","知识分子","辛亥革命","抗日战争",
   "张闻天","胡适","朱德","陈毅","右派","三年困难时期","人民公社","言论自由","政治体制改革","开国大典"
 ];
-async function renderHotTags(){
+function renderHotTags(){
   const host=$("#hot-tags");
   if(!host) return;
-  try{
-    // 按年度读取检索索引，只需 12 个请求；统计范围仅限文章标题。
-    const shards=await Promise.all(catalog.years.map(year=>loadJSON(year.search_path)));
-    const articles=shards.flat();
-    const selected=HOT_TAG_CANDIDATES.map(tag=>({tag,count:articles.reduce((n,item)=>n+(String(item.title||"").includes(tag)?1:0),0)}))
-      .filter(item=>item.count>0)
-      .sort((a,b)=>b.count-a.count || a.tag.localeCompare(b.tag,"zh-CN")).slice(0,20);
-    const max=selected[0]?.count||1, min=selected[selected.length-1]?.count||1;
-    host.innerHTML=selected.map(({tag,count})=>{
-      const level=max===min?3:Math.max(1,Math.min(5,Math.round(1+(count-min)/(max-min)*4)));
-      return `<button type="button" class="hot-tag tag-size-${level}" data-tag="${escapeHTML(tag)}" title="${count} 篇文章标题提及">${escapeHTML(tag)}<small>${count}</small></button>`;
-    }).join("");
-  }catch(err){
-    host.innerHTML='<p class="empty-state">热门标签暂时无法读取。</p>';
-    console.error("热门标签统计失败",err);
-  }
+  host.innerHTML=HOT_TAG_CANDIDATES.slice(0,20).map(tag=>
+    `<button type="button" class="hot-tag" data-tag="${escapeHTML(tag)}">${escapeHTML(tag)}</button>`
+  ).join("");
   host.addEventListener("click",e=>{
     const button=e.target.closest("[data-tag]");
     if(!button) return;
@@ -233,181 +220,115 @@ function showMessage(message){
   $("#reader").hidden=false;
   $("#reader-content").innerHTML=`<a class="back-link" href="#archive">← 返回目录</a><p class="empty-state">${escapeHTML(message)}</p>`;
 }
-// Full-text search powered by MiniSearch. The source shards are fetched once and reused.
-let searchIndexPromise = null;
+// Lightweight, incremental full-text search. Avoids building a huge in-memory index on page load.
+let searchShardCache = new Map();
 let searchDocuments = new Map();
 let searchState = { results: [], page: 1, query: "" };
+let searchRequestId = 0;
 const SEARCH_PAGE_SIZE = 20;
 
 function tokenizeChinese(text) {
-  const chunks = String(text || "").toLocaleLowerCase().match(/[㐀-鿿]+|[a-z0-9]+/gi) || [];
+  const chunks = String(text || "").toLocaleLowerCase().match(/[\\u3400-\\u9fff]+|[a-z0-9]+/gi) || [];
   const tokens = [];
   for (const chunk of chunks) {
-    if (/^[㐀-鿿]+$/.test(chunk)) {
+    if (/^[\\u3400-\\u9fff]+$/.test(chunk)) {
       if (chunk.length === 1) tokens.push(chunk);
-      else {
-        for (let i = 0; i < chunk.length - 1; i++) tokens.push(chunk.slice(i, i + 2));
-      }
-    } else {
-      tokens.push(chunk);
-    }
+      else for (let i = 0; i < chunk.length - 1; i++) tokens.push(chunk.slice(i, i + 2));
+    } else tokens.push(chunk);
   }
-  return tokens;
+  return [...new Set(tokens)];
 }
-
-async function initializeSearchIndex() {
-  if (searchIndexPromise) return searchIndexPromise;
-  searchIndexPromise = (async () => {
-    if (!window.MiniSearch) throw new Error("全文检索组件加载失败，请刷新页面或稍后重试。");
-    const shards = await Promise.all(catalog.years.map(year => loadJSON(year.search_path)));
-    const documents = [];
-    for (const shard of shards) {
-      for (const item of shard) {
-        const year = Number(item.year);
-        const author = item.author || ((year === 2009 || year === 2010) ? infer2009Author(item.title) : "");
-        const doc = {
-          id: String(item.id),
-          title: String(item.title || ""),
-          author: String(author || ""),
-          year,
-          issue: Number(item.issue || 0),
-          text: String(item.text || ""),
-          path: String(item.path || "")
-        };
-        documents.push({
-          id: doc.id,
-          title: doc.title,
-          author: doc.author,
-          text: doc.text,
-          year: doc.year,
-          issue: doc.issue
-        });
-        searchDocuments.set(doc.id, doc);
-      }
-    }
-    const engine = new window.MiniSearch({
-      fields: ["title", "author", "text"],
-      storeFields: ["title", "author", "year", "issue"],
-      tokenize: tokenizeChinese,
-      searchOptions: { boost: { title: 5, author: 3, text: 1 }, combineWith: "AND" }
-    });
-    engine.addAll(documents);
-    return engine;
-  })();
-  try {
-    return await searchIndexPromise;
-  } catch (error) {
-    searchIndexPromise = null;
-    searchDocuments.clear();
-    throw error;
+async function loadSearchShard(year) {
+  if (!searchShardCache.has(year)) {
+    const meta = catalog.years.find(y => Number(y.year) === Number(year));
+    searchShardCache.set(year, loadJSON(meta.search_path));
   }
+  try { return await searchShardCache.get(year); }
+  catch (error) { searchShardCache.delete(year); throw error; }
 }
-
 function highlightText(text, query) {
   const value = String(text || "");
-  const terms = String(query || "").split(" ").filter(Boolean).sort((a, b) => b.length - a.length);
+  const terms = tokenizeChinese(query).sort((a,b)=>b.length-a.length);
   if (!terms.length) return escapeHTML(value);
   const lower = value.toLocaleLowerCase();
-  let output = "", cursor = 0;
-  while (cursor < value.length) {
-    let bestAt = -1, bestTerm = "";
-    for (const term of terms) {
-      const at = lower.indexOf(term.toLocaleLowerCase(), cursor);
-      if (at >= 0 && (bestAt < 0 || at < bestAt || (at === bestAt && term.length > bestTerm.length))) {
-        bestAt = at;
-        bestTerm = term;
-      }
+  let output="", cursor=0;
+  while(cursor<value.length){
+    let at=-1, term="";
+    for(const candidate of terms){
+      const found=lower.indexOf(candidate,cursor);
+      if(found>=0&&(at<0||found<at)){at=found;term=candidate;}
     }
-    if (bestAt < 0) break;
-    output += escapeHTML(value.slice(cursor, bestAt));
-    output += "<mark>" + escapeHTML(value.slice(bestAt, bestAt + bestTerm.length)) + "</mark>";
-    cursor = bestAt + bestTerm.length;
+    if(at<0) break;
+    output+=escapeHTML(value.slice(cursor,at))+"<mark>"+escapeHTML(value.slice(at,at+term.length))+"</mark>";
+    cursor=at+term.length;
   }
-  return output + escapeHTML(value.slice(cursor));
+  return output+escapeHTML(value.slice(cursor));
 }
-
 function makeSnippet(text, query) {
-  const source = String(text || "");
-  const terms = String(query || "").split(" ").filter(Boolean).sort((a, b) => b.length - a.length);
-  let at = -1, matched = "";
-  for (const term of terms) {
-    const found = source.toLocaleLowerCase().indexOf(term.toLocaleLowerCase());
-    if (found >= 0 && (at < 0 || found < at)) { at = found; matched = term; }
+  const source=String(text||""), lower=source.toLocaleLowerCase();
+  const terms=tokenizeChinese(query);
+  let at=lower.indexOf(String(query||"").toLocaleLowerCase()), matched=String(query||"");
+  if(at<0){
+    for(const term of terms){const found=lower.indexOf(term);if(found>=0&&(at<0||found<at)){at=found;matched=term;}}
   }
-  if (at < 0) {
-    const tokens = tokenizeChinese(query);
-    for (const token of tokens) {
-      const found = source.toLocaleLowerCase().indexOf(token.toLocaleLowerCase());
-      if (found >= 0 && (at < 0 || found < at)) { at = found; matched = token; }
-    }
-  }
-  const start = at < 0 ? 0 : Math.max(0, at - 65);
-  const end = at < 0 ? Math.min(source.length, 170) : Math.min(source.length, at + Math.max(matched.length, 2) + 110);
-  return { text: source.slice(start, end), prefix: start > 0, suffix: end < source.length };
+  const start=at<0?0:Math.max(0,at-65);
+  const end=at<0?Math.min(source.length,170):Math.min(source.length,at+Math.max(matched.length,2)+110);
+  return {text:source.slice(start,end),prefix:start>0,suffix:end<source.length};
 }
-
 function renderSearchPage() {
-  const host = $("#search-results");
-  const results = searchState.results;
-  const total = results.length;
-  const pages = Math.max(1, Math.ceil(total / SEARCH_PAGE_SIZE));
-  searchState.page = Math.min(Math.max(1, searchState.page), pages);
-  const start = (searchState.page - 1) * SEARCH_PAGE_SIZE;
-  const visible = results.slice(start, start + SEARCH_PAGE_SIZE);
-  const heading = `<p class="result-count">检索“${escapeHTML(searchState.query)}”：找到 ${total} 篇文章 · 第 ${searchState.page}/${pages} 页</p>`;
-  const items = visible.map(result => {
-    const doc = searchDocuments.get(String(result.id));
-    if (!doc) return "";
-    const snippet = makeSnippet(doc.text, searchState.query);
-    return `<article class="result-item">
-      <h3><a href="#article/${encodeURIComponent(doc.id)}">${escapeHTML(doc.title)}</a></h3>
-      <div class="result-meta">${doc.year} 年第 ${doc.issue} 期　·　${escapeHTML(doc.author || "作者未标注")}　·　相关度 ${Number(result.score || 0).toFixed(2)}</div>
-      <p class="result-snippet">${snippet.prefix ? "…" : ""}${highlightText(snippet.text, searchState.query)}${snippet.suffix ? "…" : ""}</p>
-    </article>`;
+  const host=$("#search-results"), results=searchState.results, total=results.length;
+  const pages=Math.max(1,Math.ceil(total/SEARCH_PAGE_SIZE));
+  searchState.page=Math.min(Math.max(1,searchState.page),pages);
+  const start=(searchState.page-1)*SEARCH_PAGE_SIZE, visible=results.slice(start,start+SEARCH_PAGE_SIZE);
+  const heading=`<p class="result-count">检索“${escapeHTML(searchState.query)}”：找到 ${total} 篇文章 · 第 ${searchState.page}/${pages} 页</p>`;
+  const items=visible.map(result=>{
+    const doc=searchDocuments.get(String(result.id)); if(!doc)return "";
+    const snippet=makeSnippet(doc.text,searchState.query);
+    return `<article class="result-item"><h3><a href="#article/${encodeURIComponent(doc.id)}">${escapeHTML(doc.title)}</a></h3>
+      <div class="result-meta">${doc.year} 年第 ${doc.issue} 期　·　${escapeHTML(doc.author||"作者未标注")}　·　相关度 ${Number(result.score||0).toFixed(2)}</div>
+      <p class="result-snippet">${snippet.prefix?"…":""}${highlightText(snippet.text,searchState.query)}${snippet.suffix?"…":""}</p></article>`;
   }).join("");
-  const pager = total > SEARCH_PAGE_SIZE ? `<nav class="search-pagination" aria-label="搜索结果分页">
-    <button type="button" data-search-page="${searchState.page - 1}" ${searchState.page === 1 ? "disabled" : ""}>上一页</button>
+  const pager=total>SEARCH_PAGE_SIZE?`<nav class="search-pagination" aria-label="搜索结果分页">
+    <button type="button" data-search-page="${searchState.page-1}" ${searchState.page===1?"disabled":""}>上一页</button>
     <span>第 ${searchState.page} / ${pages} 页</span>
-    <button type="button" data-search-page="${searchState.page + 1}" ${searchState.page === pages ? "disabled" : ""}>下一页</button>
-  </nav>` : "";
-  host.innerHTML = heading + (total ? items + pager : '<p class="empty-state">没有找到匹配文章，试试更短的关键词或取消精确短语选项。</p>');
+    <button type="button" data-search-page="${searchState.page+1}" ${searchState.page===pages?"disabled":""}>下一页</button></nav>`:"";
+  host.innerHTML=heading+(total?items+pager:'<p class="empty-state">没有找到匹配文章，试试更短的关键词或取消精确短语选项。</p>');
 }
-
-async function runSearch(query, yearFilter = "all") {
-  const host = $("#search-results");
-  const q = normalize(query);
-  if (!q) { host.innerHTML = ""; searchState = { results: [], page: 1, query: "" }; return; }
-  if (!window.MiniSearch) {
-    host.innerHTML = '<p class="empty-state">全文检索组件暂时无法加载，请刷新页面后重试。</p>';
-    return;
-  }
-  host.innerHTML = '<p class="loading">正在建立检索索引并搜索馆藏，请稍候…</p>';
-  try {
-    const engine = await initializeSearchIndex();
-    const authorFilter = normalize($("#search-author")?.value || "");
-    const exactPhrase = Boolean($("#search-exact")?.checked);
-    const tokens = tokenizeChinese(q);
-    if (!tokens.length) { host.innerHTML = '<p class="empty-state">请输入有效的检索关键词。</p>'; return; }
-    const results = engine.search(q, {
-      boost: { title: 5, author: 3, text: 1 },
-      combineWith: "AND",
-      prefix: true
-    }).filter(result => {
-      const doc = searchDocuments.get(String(result.id));
-      if (!doc) return false;
-      if (yearFilter !== "all" && String(doc.year) !== String(yearFilter)) return false;
-      if (authorFilter && !normalize(doc.author).includes(authorFilter)) return false;
-      if (exactPhrase) {
-        const allText = normalize(doc.title + " " + doc.author + " " + doc.text);
-        if (!allText.includes(q)) return false;
+async function runSearch(query, yearFilter="all") {
+  const host=$("#search-results"), q=normalize(query), requestId=++searchRequestId;
+  if(!q){host.innerHTML="";searchState={results:[],page:1,query:""};return;}
+  host.innerHTML='<p class="loading">正在检索馆藏，请稍候…</p>';
+  try{
+    const authorFilter=normalize($("#search-author")?.value||"");
+    const exactPhrase=Boolean($("#search-exact")?.checked);
+    const terms=tokenizeChinese(q);
+    if(!terms.length){host.innerHTML='<p class="empty-state">请输入有效的检索关键词。</p>';return;}
+    const years=yearFilter==="all"?catalog.years.map(y=>y.year):[Number(yearFilter)];
+    const matches=[];
+    for(const year of years){
+      const shard=await loadSearchShard(year);
+      if(requestId!==searchRequestId)return;
+      for(const item of shard){
+        const title=String(item.title||""), author=String(item.author||((Number(item.year)===2009||Number(item.year)===2010)?infer2009Author(title):""));
+        const body=String(item.text||""), all=(title+" "+author+" "+body).toLocaleLowerCase();
+        if(exactPhrase ? !all.includes(q) : !terms.every(term=>all.includes(term))) continue;
+        if(authorFilter&&!normalize(author).includes(authorFilter))continue;
+        const id=String(item.id), doc={id,title,author,year:Number(item.year),issue:Number(item.issue||0),text:body};
+        searchDocuments.set(id,doc);
+        const lowerTitle=title.toLocaleLowerCase(), lowerAuthor=author.toLocaleLowerCase();
+        const score=(lowerTitle.includes(q)?10:0)+(lowerAuthor.includes(q)?6:0)+terms.filter(t=>lowerTitle.includes(t)).length*2+1;
+        matches.push({id,score});
       }
-      return true;
-    });
-    searchState = { results, page: 1, query };
+      // Yield between annual files so the browser can paint and respond to input.
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    if(requestId!==searchRequestId)return;
+    matches.sort((a,b)=>b.score-a.score);
+    searchState={results:matches,page:1,query:q};
     renderSearchPage();
-  } catch (err) {
-    host.innerHTML = `<p class="empty-state">${escapeHTML(err.message || "检索失败")}。请确认馆藏数据文件可正常访问。</p>`;
-    console.error("全文检索失败", err);
+  }catch(err){
+    if(requestId===searchRequestId)host.innerHTML=`<p class="empty-state">${escapeHTML(err.message||"检索失败")}。请确认馆藏数据文件可正常访问。</p>`;
+    console.error("全文检索失败",err);
   }
 }
 
