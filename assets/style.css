@@ -105,3 +105,16 @@
 .hot-tag small{font:11px var(--sans);opacity:.7}
 .tag-size-1{font-size:13px}.tag-size-2{font-size:14px}.tag-size-3{font-size:16px}.tag-size-4{font-size:18px}.tag-size-5{font-size:21px;font-weight:700}
 @media(max-width:520px){.hot-topics{padding:42px 0}.hot-tag-cloud{padding:14px;gap:8px}.hot-tag{padding:7px 9px}}
+
+
+/* Full-text search improvements */
+.search-options label{display:inline-flex;align-items:center;gap:6px}
+.search-options input[type="search"]{width:180px;max-width:45vw;border:1px solid var(--line);background:var(--white);padding:6px 9px;color:var(--ink);font:12px var(--sans)}
+.search-options input[type="checkbox"]{accent-color:var(--green)}
+.search-exact-label{white-space:nowrap}
+.result-item mark{background:#ead8a8;color:inherit;padding:0 .08em}
+.search-pagination{display:flex;align-items:center;justify-content:center;gap:16px;padding:22px 0;color:var(--muted);font-size:13px}
+.search-pagination button{border:1px solid var(--line);background:var(--white);color:var(--green);padding:8px 14px;cursor:pointer;font:13px var(--sans)}
+.search-pagination button:hover:not(:disabled){background:var(--green);color:white;border-color:var(--green)}
+.search-pagination button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:520px){.search-options input[type="search"]{width:135px}.search-pagination{gap:10px}}
