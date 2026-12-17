@@ -227,7 +227,7 @@ function highlightText(text, query) {
 
 function makeSnippet(text, query) {
   const source = String(text || "");
-  const terms = String(query || "").split(/\\s+/).filter(Boolean).sort((a, b) => b.length - a.length);
+  const terms = String(query || "").split(" ").filter(Boolean).sort((a, b) => b.length - a.length);
   let at = -1, matched = "";
   for (const term of terms) {
     const found = source.toLocaleLowerCase().indexOf(term.toLocaleLowerCase());
