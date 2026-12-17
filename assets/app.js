@@ -139,10 +139,10 @@ let searchState = { results: [], page: 1, query: "" };
 const SEARCH_PAGE_SIZE = 20;
 
 function tokenizeChinese(text) {
-  const chunks = String(text || "").toLocaleLowerCase().match(/[\\u3400-\\u9fff]+|[a-z0-9]+/gi) || [];
+  const chunks = String(text || "").toLocaleLowerCase().match(/[㐀-鿿]+|[a-z0-9]+/gi) || [];
   const tokens = [];
   for (const chunk of chunks) {
-    if (/^[\\u3400-\\u9fff]+$/.test(chunk)) {
+    if (/^[㐀-鿿]+$/.test(chunk)) {
       if (chunk.length === 1) tokens.push(chunk);
       else {
         for (let i = 0; i < chunk.length - 1; i++) tokens.push(chunk.slice(i, i + 2));
@@ -204,17 +204,25 @@ async function initializeSearchIndex() {
 
 function highlightText(text, query) {
   const value = String(text || "");
-  const terms = String(query || "").split(/\\s+/).filter(Boolean).sort((a, b) => b.length - a.length);
+  const terms = String(query || "").split(" ").filter(Boolean).sort((a, b) => b.length - a.length);
   if (!terms.length) return escapeHTML(value);
-  const pattern = new RegExp(terms.map(term => term.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")).join("|"), "gi");
-  let output = "", last = 0, match;
-  while ((match = pattern.exec(value)) !== null) {
-    output += escapeHTML(value.slice(last, match.index));
-    output += "<mark>" + escapeHTML(match[0]) + "</mark>";
-    last = match.index + match[0].length;
-    if (!match[0].length) pattern.lastIndex++;
+  const lower = value.toLocaleLowerCase();
+  let output = "", cursor = 0;
+  while (cursor < value.length) {
+    let bestAt = -1, bestTerm = "";
+    for (const term of terms) {
+      const at = lower.indexOf(term.toLocaleLowerCase(), cursor);
+      if (at >= 0 && (bestAt < 0 || at < bestAt || (at === bestAt && term.length > bestTerm.length))) {
+        bestAt = at;
+        bestTerm = term;
+      }
+    }
+    if (bestAt < 0) break;
+    output += escapeHTML(value.slice(cursor, bestAt));
+    output += "<mark>" + escapeHTML(value.slice(bestAt, bestAt + bestTerm.length)) + "</mark>";
+    cursor = bestAt + bestTerm.length;
   }
-  return output + escapeHTML(value.slice(last));
+  return output + escapeHTML(value.slice(cursor));
 }
 
 function makeSnippet(text, query) {
