@@ -88,7 +88,7 @@
       </form>
       <div class="search-options">
         <label>年份 <select id="search-year"><option value="all">全部年份</option></select></label>
-        <span id="search-hint">支持跨年份全文检索</span>
+        <label>作者 <input id="search-author" type="search" placeholder="筛选作者" autocomplete="off"></label><label class="search-exact-label"><input id="search-exact" type="checkbox"> 精确短语</label><span id="search-hint">支持中文全文检索、相关度排序与分页</span>
       </div>
       <div id="search-results" class="search-results" aria-live="polite"></div>
     </section>
@@ -131,6 +131,6 @@
       if(!e.target.closest(".more-nav-wrap")){moreNav?.classList.remove("is-open");navToggle?.setAttribute("aria-expanded","false");}
     });
   </script>
-  <script src="assets/app.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/minisearch@7.2.0/dist/umd/index.min.js" defer></script>\n  <script src="assets/app.js" defer></script>
 </body>
 </html>
