@@ -194,7 +194,7 @@ function bindReaderControls(id){
   };
   window.addEventListener("scroll",window.__yhcReaderScrollHandler,{passive:true});
   window.addEventListener("pagehide",update,{once:true});
-  requestAnimationFrame(()=>{update();restoreArticleProgress(id);});
+  requestAnimationFrame(()=>{restoreArticleProgress(id);update();});
 }
 async function showArticle(id){
   const issue=catalog.issues.find(i=>i.year===Number(id.slice(0,4)) && i.issue===Number(id.slice(5,7)));
