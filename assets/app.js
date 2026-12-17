@@ -21,6 +21,45 @@ async function loadJSON(path){
   if(!response.ok) throw new Error("无法读取 " + path + "（HTTP " + response.status + "）");
   return response.json();
 }
+const HOT_TAG_CANDIDATES=[
+  "毛泽东","邓小平","周恩来","胡耀邦","刘少奇","陈独秀","张学良","蒋介石","林彪","彭德怀",
+  "大跃进","文化大革命","文革","反右","改革开放","民主","宪政","知识分子","辛亥革命","抗日战争",
+  "张闻天","胡适","朱德","陈毅","右派","三年困难时期","人民公社","言论自由","政治体制改革","开国大典"
+];
+function renderHotTags(){
+  const host=$("#hot-tags");
+  if(!host) return;
+  const counts=Object.fromEntries(HOT_TAG_CANDIDATES.map(tag=>[tag,0]));
+  const seen=new Set();
+  catalog.issues.forEach(issue=>{
+    // 只统计标题，避免正文中的偶然提及影响热门程度。
+    loadJSON(issue.path).then(data=>data.articles.forEach(article=>{
+      if(!seen.has(article.id)){
+        seen.add(article.id);
+        const title=String(article.title||"");
+        HOT_TAG_CANDIDATES.forEach(tag=>{if(title.includes(tag)) counts[tag]++;});
+      }
+    })).then(()=>{
+      if(seen.size===catalog.article_count){
+        const selected=HOT_TAG_CANDIDATES.map(tag=>({tag,count:counts[tag]})).filter(x=>x.count>0)
+          .sort((a,b)=>b.count-a.count || a.tag.localeCompare(b.tag,"zh-CN")).slice(0,20);
+        const max=selected[0]?.count||1, min=selected[selected.length-1]?.count||1;
+        host.innerHTML=selected.map(({tag,count})=>{
+          const level=max===min?3:Math.max(1,Math.min(5,Math.round(1+(count-min)/(max-min)*4)));
+          return `<button type="button" class="hot-tag tag-size-${level}" data-tag="${escapeHTML(tag)}" title="${count} 篇文章标题提及">${escapeHTML(tag)}<small>${count}</small></button>`;
+        }).join("");
+      }
+    }).catch(err=>{console.error("热门标签统计失败",err);});
+  });
+  host.addEventListener("click",e=>{
+    const button=e.target.closest("[data-tag]");
+    if(!button) return;
+    $("#search-input").value=button.dataset.tag;
+    $("#search-year").value="all";
+    runSearch(button.dataset.tag,"all");
+    $("#search").scrollIntoView({behavior:"smooth"});
+  });
+}
 function setStats(){
   $("#stat-years").textContent = catalog.years.length + " 年";
   $("#stat-issues").textContent = catalog.issue_count.toLocaleString("zh-CN");
@@ -176,7 +215,7 @@ function route(){
 async function init(){
   try{
     catalog=await loadJSON(DATA_ROOT+"index.json");
-    setStats();renderYears();renderFeatured();
+    setStats();renderYears();renderFeatured();renderHotTags();
     $("#featured-refresh").addEventListener("click",renderFeatured);
     const yearSelect=$("#search-year");
     catalog.years.forEach(y=>yearSelect.insertAdjacentHTML("beforeend",`<option value="${y.year}">${y.year} 年</option>`));
