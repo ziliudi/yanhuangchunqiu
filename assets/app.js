@@ -39,7 +39,7 @@ function selectYear(year){
   activeYear=year;
   document.querySelectorAll(".year-button").forEach(b=>b.classList.toggle("active",Number(b.dataset.year)===year));
   const issues=catalog.issues.filter(i=>i.year===year);
-  $("#issue-list").innerHTML=issues.map(i=>`<a class="issue-card" href="#issue/${i.year}-${String(i.issue).padStart(2,"0")}"><strong>${i.year} · 第 ${i.issue} 期</strong><span>${i.article_count} 篇文章　→</span></a>`).join("");
+  $("#issue-list").innerHTML=issues.map(i=>`<a class="issue-card" href="#issue/${i.year}-${String(i.issue).padStart(2,"0")}"><strong>${i.year} · 第 ${i.issue} 期</strong><span>${i.article_count} 篇文章 · 查看本期目录 →</span></a>`).join("");
   $("#issue-list").scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 async function showIssue(key){
@@ -48,7 +48,7 @@ async function showIssue(key){
   try{
     const data=await loadJSON(issue.path);
     $("#reader").hidden=false;
-    $("#reader-content").innerHTML=`<a class="back-link" href="#archive">← 返回期刊目录</a><h2 class="reader-title">${escapeHTML(data.title)}</h2><p class="muted">共 ${data.article_count} 篇文章</p><div class="article-list">${data.articles.map(a=>`<div class="article-row"><a href="#article/${encodeURIComponent(a.id)}">${escapeHTML(a.title)}</a><small>${escapeHTML(a.author || ((issue.year===2009 || issue.year===2010) ? infer2009Author(a.title) : "") || "作者未标注")}</small></div>`).join("")}</div>`;
+    $("#reader-content").innerHTML=`<a class="back-link" href="#archive">← 返回期刊目录</a><h2 class="reader-title">${escapeHTML(data.title)}</h2><p class="muted">本期文章目录 · 共 ${data.article_count} 篇，点击标题即可阅读</p><div class="article-list">${data.articles.map(a=>`<div class="article-row"><a href="#article/${encodeURIComponent(a.id)}">${escapeHTML(a.title)}</a><small>${escapeHTML(a.author || ((issue.year===2009 || issue.year===2010) ? infer2009Author(a.title) : "") || "作者未标注")}</small></div>`).join("")}</div>`;
     $("#reader").scrollIntoView({behavior:"smooth"});
   }catch(err){showMessage(err.message);}
 }
