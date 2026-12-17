@@ -355,7 +355,10 @@ async function init(){
     const yearSelect=$("#search-year");
     catalog.years.forEach(y=>yearSelect.insertAdjacentHTML("beforeend",`<option value="${y.year}">${y.year} 年</option>`));
     $("#search-form").addEventListener("submit",e=>{e.preventDefault();runSearch($("#search-input").value,$("#search-year").value);});
-    $("#search-year").addEventListener("change",()=>{if($("#search-input").value.trim())runSearch($("#search-input").value,$("#search-year").value);});\n    $("#search-author")?.addEventListener("change",()=>{if($("#search-input").value.trim())runSearch($("#search-input").value,$("#search-year").value);});\n    $("#search-exact")?.addEventListener("change",()=>{if($("#search-input").value.trim())runSearch($("#search-input").value,$("#search-year").value);});\n    $("#search-results").addEventListener("click",e=>{const button=e.target.closest("[data-search-page]");if(!button || button.disabled)return;searchState.page=Number(button.dataset.searchPage);renderSearchPage();});
+    $("#search-year").addEventListener("change",()=>{if($("#search-input").value.trim())runSearch($("#search-input").value,$("#search-year").value);});
+    $("#search-author")?.addEventListener("change",()=>{if($("#search-input").value.trim())runSearch($("#search-input").value,$("#search-year").value);});
+    $("#search-exact")?.addEventListener("change",()=>{if($("#search-input").value.trim())runSearch($("#search-input").value,$("#search-year").value);});
+    $("#search-results").addEventListener("click",e=>{const button=e.target.closest("[data-search-page]");if(!button || button.disabled)return;searchState.page=Number(button.dataset.searchPage);renderSearchPage();});
     window.addEventListener("hashchange",route);route();
   }catch(err){
     $("#year-list").innerHTML='<p class="empty-state">网站程序已就绪，但尚未找到馆藏数据。请将解析数据包中的 data/ 文件夹上传到仓库根目录下的 data/ 文件夹，然后刷新页面。</p>';
