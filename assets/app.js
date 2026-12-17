@@ -35,12 +35,22 @@ function renderYears(){
   });
   selectYear(catalog.years[0]?.year);
 }
-function selectYear(year){
+async function selectYear(year){
   activeYear=year;
   document.querySelectorAll(".year-button").forEach(b=>b.classList.toggle("active",Number(b.dataset.year)===year));
-  const issues=catalog.issues.filter(i=>i.year===year);
-  $("#issue-list").innerHTML=issues.map(i=>`<a class="issue-card" href="#issue/${i.year}-${String(i.issue).padStart(2,"0")}"><strong>${i.year} · 第 ${i.issue} 期</strong><span>${i.article_count} 篇文章 · 查看本期目录 →</span></a>`).join("");
-  $("#issue-list").scrollIntoView({behavior:"smooth",block:"nearest"});
+  const issues=catalog.issues.filter(i=>i.year===year).sort((a,b)=>a.issue-b.issue);
+  const host=$("#issue-list");
+  host.className="annual-directory";
+  host.innerHTML='<p class="loading">正在整理 '+year+' 年各期文章目录…</p>';
+  try{
+    const editions=await Promise.all(issues.map(async issue=>({issue,data:await loadJSON(issue.path)})));
+    if(activeYear!==year) return;
+    host.innerHTML=`<div class="annual-directory-heading"><h3>${year} 年全年目录</h3><p>共 ${editions.length} 期 · ${editions.reduce((sum,item)=>sum+item.data.articles.length,0)} 篇文章。展开任一期，按标题选择感兴趣的文章。</p></div>`+
+      editions.map(({issue,data})=>`<details class="annual-issue"><summary><strong>${year} 年第 ${issue.issue} 期</strong><span>${data.articles.length} 篇文章</span></summary><div class="annual-articles">${data.articles.map(article=>`<div class="annual-article"><a href="#article/${encodeURIComponent(article.id)}">${escapeHTML(article.title)}</a><small>${escapeHTML(article.author || ((year===2009 || year===2010) ? infer2009Author(article.title) : "") || "作者未标注")}</small></div>`).join("")}</div></details>`).join("");
+    host.scrollIntoView({behavior:"smooth",block:"nearest"});
+  }catch(err){
+    if(activeYear===year) host.innerHTML='<p class="empty-state">年度目录暂时无法读取：'+escapeHTML(err.message)+'</p>';
+  }
 }
 async function showIssue(key){
   const issue=catalog.issues.find(i=>i.path.endsWith(key+".json"));
