@@ -132,39 +132,176 @@ function showMessage(message){
   $("#reader").hidden=false;
   $("#reader-content").innerHTML=`<a class="back-link" href="#archive">← 返回目录</a><p class="empty-state">${escapeHTML(message)}</p>`;
 }
-async function runSearch(query,yearFilter="all"){
-  const host=$("#search-results");
-  // 连续词组按原样匹配；空格分隔的多个关键词按 AND 关系匹配。
-  const q=normalize(query);
-  const terms=q.split(" ").filter(Boolean);
-  if(!terms.length){host.innerHTML="";return;}
-  host.innerHTML='<p class="loading">正在检索全文，请稍候…</p>';
-  const years=yearFilter==="all"?catalog.years:catalog.years.filter(y=>String(y.year)===yearFilter);
-  try{
-    const shards=await Promise.all(years.map(y=>loadJSON(y.search_path)));
-    const results=[];
-    for(const shard of shards){
-      for(const item of shard){
-        const displayAuthor=item.author || ((item.year===2009 || item.year===2010) ? infer2009Author(item.title) : "");
-        const title=normalize(item.title), author=normalize(displayAuthor), body=normalize(item.text);
-        // 关键词可以分别出现在标题、作者或正文中，不要求原文也包含输入空格。
-        const searchable=title+" "+author+" "+body;
-        if(terms.every(term=>searchable.includes(term))){
-          const source=String(item.text||"");
-          const bodyTerm=terms.find(term=>normalize(source).includes(term));
-          const at=bodyTerm?normalize(source).indexOf(bodyTerm):-1;
-          const start=Math.max(0,at-55);
-          const snippet=at>=0?source.slice(start,Math.min(source.length,at+bodyTerm.length+105)):source.slice(0,150);
-          results.push({...item,author:displayAuthor,snippet});
-        }
+// Full-text search powered by MiniSearch. The source shards are fetched once and reused.
+let searchIndexPromise = null;
+let searchDocuments = new Map();
+let searchState = { results: [], page: 1, query: "" };
+const SEARCH_PAGE_SIZE = 20;
+
+function tokenizeChinese(text) {
+  const chunks = String(text || "").toLocaleLowerCase().match(/[\\u3400-\\u9fff]+|[a-z0-9]+/gi) || [];
+  const tokens = [];
+  for (const chunk of chunks) {
+    if (/^[\\u3400-\\u9fff]+$/.test(chunk)) {
+      if (chunk.length === 1) tokens.push(chunk);
+      else {
+        for (let i = 0; i < chunk.length - 1; i++) tokens.push(chunk.slice(i, i + 2));
+      }
+    } else {
+      tokens.push(chunk);
+    }
+  }
+  return tokens;
+}
+
+async function initializeSearchIndex() {
+  if (searchIndexPromise) return searchIndexPromise;
+  searchIndexPromise = (async () => {
+    if (!window.MiniSearch) throw new Error("全文检索组件加载失败，请刷新页面或稍后重试。");
+    const shards = await Promise.all(catalog.years.map(year => loadJSON(year.search_path)));
+    const documents = [];
+    for (const shard of shards) {
+      for (const item of shard) {
+        const year = Number(item.year);
+        const author = item.author || ((year === 2009 || year === 2010) ? infer2009Author(item.title) : "");
+        const doc = {
+          id: String(item.id),
+          title: String(item.title || ""),
+          author: String(author || ""),
+          year,
+          issue: Number(item.issue || 0),
+          text: String(item.text || ""),
+          path: String(item.path || "")
+        };
+        documents.push({
+          id: doc.id,
+          title: doc.title,
+          author: doc.author,
+          text: doc.text,
+          year: doc.year,
+          issue: doc.issue
+        });
+        searchDocuments.set(doc.id, doc);
       }
     }
-    results.sort((a,b)=>(normalize(b.title).includes(q)?1:0)-(normalize(a.title).includes(q)?1:0));
-    host.innerHTML=`<p class="result-count">检索“${escapeHTML(query)}”：找到 ${results.length} 篇文章</p>`+
-      (results.length?results.slice(0,250).map(r=>`<article class="result-item"><h3><a href="#article/${encodeURIComponent(r.id)}">${escapeHTML(r.title)}</a></h3><div class="result-meta">${r.year} 年第 ${r.issue} 期　·　${escapeHTML(r.author||"作者未标注")}</div><p class="result-snippet">${escapeHTML(r.snippet)}…</p></article>`).join(""):'<p class="empty-state">没有找到匹配文章，试试更短的关键词。</p>')+
-      (results.length>250?'<p class="muted">仅显示前 250 条，请缩小检索范围。</p>':"");
-  }catch(err){host.innerHTML=`<p class="empty-state">${escapeHTML(err.message)}。请确认 data/search-YYYY.json 数据文件已上传。</p>`;}
+    const engine = new window.MiniSearch({
+      fields: ["title", "author", "text"],
+      storeFields: ["title", "author", "year", "issue"],
+      tokenize: tokenizeChinese,
+      searchOptions: { boost: { title: 5, author: 3, text: 1 }, combineWith: "AND" }
+    });
+    engine.addAll(documents);
+    return engine;
+  })();
+  try {
+    return await searchIndexPromise;
+  } catch (error) {
+    searchIndexPromise = null;
+    searchDocuments.clear();
+    throw error;
+  }
 }
+
+function highlightText(text, query) {
+  const value = String(text || "");
+  const terms = String(query || "").split(/\\s+/).filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!terms.length) return escapeHTML(value);
+  const pattern = new RegExp(terms.map(term => term.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")).join("|"), "gi");
+  let output = "", last = 0, match;
+  while ((match = pattern.exec(value)) !== null) {
+    output += escapeHTML(value.slice(last, match.index));
+    output += "<mark>" + escapeHTML(match[0]) + "</mark>";
+    last = match.index + match[0].length;
+    if (!match[0].length) pattern.lastIndex++;
+  }
+  return output + escapeHTML(value.slice(last));
+}
+
+function makeSnippet(text, query) {
+  const source = String(text || "");
+  const terms = String(query || "").split(/\\s+/).filter(Boolean).sort((a, b) => b.length - a.length);
+  let at = -1, matched = "";
+  for (const term of terms) {
+    const found = source.toLocaleLowerCase().indexOf(term.toLocaleLowerCase());
+    if (found >= 0 && (at < 0 || found < at)) { at = found; matched = term; }
+  }
+  if (at < 0) {
+    const tokens = tokenizeChinese(query);
+    for (const token of tokens) {
+      const found = source.toLocaleLowerCase().indexOf(token.toLocaleLowerCase());
+      if (found >= 0 && (at < 0 || found < at)) { at = found; matched = token; }
+    }
+  }
+  const start = at < 0 ? 0 : Math.max(0, at - 65);
+  const end = at < 0 ? Math.min(source.length, 170) : Math.min(source.length, at + Math.max(matched.length, 2) + 110);
+  return { text: source.slice(start, end), prefix: start > 0, suffix: end < source.length };
+}
+
+function renderSearchPage() {
+  const host = $("#search-results");
+  const results = searchState.results;
+  const total = results.length;
+  const pages = Math.max(1, Math.ceil(total / SEARCH_PAGE_SIZE));
+  searchState.page = Math.min(Math.max(1, searchState.page), pages);
+  const start = (searchState.page - 1) * SEARCH_PAGE_SIZE;
+  const visible = results.slice(start, start + SEARCH_PAGE_SIZE);
+  const heading = `<p class="result-count">检索“${escapeHTML(searchState.query)}”：找到 ${total} 篇文章 · 第 ${searchState.page}/${pages} 页</p>`;
+  const items = visible.map(result => {
+    const doc = searchDocuments.get(String(result.id));
+    if (!doc) return "";
+    const snippet = makeSnippet(doc.text, searchState.query);
+    return `<article class="result-item">
+      <h3><a href="#article/${encodeURIComponent(doc.id)}">${escapeHTML(doc.title)}</a></h3>
+      <div class="result-meta">${doc.year} 年第 ${doc.issue} 期　·　${escapeHTML(doc.author || "作者未标注")}　·　相关度 ${Number(result.score || 0).toFixed(2)}</div>
+      <p class="result-snippet">${snippet.prefix ? "…" : ""}${highlightText(snippet.text, searchState.query)}${snippet.suffix ? "…" : ""}</p>
+    </article>`;
+  }).join("");
+  const pager = total > SEARCH_PAGE_SIZE ? `<nav class="search-pagination" aria-label="搜索结果分页">
+    <button type="button" data-search-page="${searchState.page - 1}" ${searchState.page === 1 ? "disabled" : ""}>上一页</button>
+    <span>第 ${searchState.page} / ${pages} 页</span>
+    <button type="button" data-search-page="${searchState.page + 1}" ${searchState.page === pages ? "disabled" : ""}>下一页</button>
+  </nav>` : "";
+  host.innerHTML = heading + (total ? items + pager : '<p class="empty-state">没有找到匹配文章，试试更短的关键词或取消精确短语选项。</p>');
+}
+
+async function runSearch(query, yearFilter = "all") {
+  const host = $("#search-results");
+  const q = normalize(query);
+  if (!q) { host.innerHTML = ""; searchState = { results: [], page: 1, query: "" }; return; }
+  if (!window.MiniSearch) {
+    host.innerHTML = '<p class="empty-state">全文检索组件暂时无法加载，请刷新页面后重试。</p>';
+    return;
+  }
+  host.innerHTML = '<p class="loading">正在建立检索索引并搜索馆藏，请稍候…</p>';
+  try {
+    const engine = await initializeSearchIndex();
+    const authorFilter = normalize($("#search-author")?.value || "");
+    const exactPhrase = Boolean($("#search-exact")?.checked);
+    const tokens = tokenizeChinese(q);
+    if (!tokens.length) { host.innerHTML = '<p class="empty-state">请输入有效的检索关键词。</p>'; return; }
+    const results = engine.search(q, {
+      boost: { title: 5, author: 3, text: 1 },
+      combineWith: "AND",
+      prefix: true
+    }).filter(result => {
+      const doc = searchDocuments.get(String(result.id));
+      if (!doc) return false;
+      if (yearFilter !== "all" && String(doc.year) !== String(yearFilter)) return false;
+      if (authorFilter && !normalize(doc.author).includes(authorFilter)) return false;
+      if (exactPhrase) {
+        const allText = normalize(doc.title + " " + doc.author + " " + doc.text);
+        if (!allText.includes(q)) return false;
+      }
+      return true;
+    });
+    searchState = { results, page: 1, query };
+    renderSearchPage();
+  } catch (err) {
+    host.innerHTML = `<p class="empty-state">${escapeHTML(err.message || "检索失败")}。请确认馆藏数据文件可正常访问。</p>`;
+    console.error("全文检索失败", err);
+  }
+}
+
 let featuredItems = null;
 let featuredShown = new Set();
 let currentFeatured = [];
@@ -210,7 +347,7 @@ async function init(){
     const yearSelect=$("#search-year");
     catalog.years.forEach(y=>yearSelect.insertAdjacentHTML("beforeend",`<option value="${y.year}">${y.year} 年</option>`));
     $("#search-form").addEventListener("submit",e=>{e.preventDefault();runSearch($("#search-input").value,$("#search-year").value);});
-    $("#search-year").addEventListener("change",()=>{if($("#search-input").value.trim())runSearch($("#search-input").value,$("#search-year").value);});
+    $("#search-year").addEventListener("change",()=>{if($("#search-input").value.trim())runSearch($("#search-input").value,$("#search-year").value);});\n    $("#search-author")?.addEventListener("change",()=>{if($("#search-input").value.trim())runSearch($("#search-input").value,$("#search-year").value);});\n    $("#search-exact")?.addEventListener("change",()=>{if($("#search-input").value.trim())runSearch($("#search-input").value,$("#search-year").value);});\n    $("#search-results").addEventListener("click",e=>{const button=e.target.closest("[data-search-page]");if(!button || button.disabled)return;searchState.page=Number(button.dataset.searchPage);renderSearchPage();});
     window.addEventListener("hashchange",route);route();
   }catch(err){
     $("#year-list").innerHTML='<p class="empty-state">网站程序已就绪，但尚未找到馆藏数据。请将解析数据包中的 data/ 文件夹上传到仓库根目录下的 data/ 文件夹，然后刷新页面。</p>';
